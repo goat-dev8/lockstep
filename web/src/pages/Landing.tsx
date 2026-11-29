@@ -177,7 +177,7 @@ const CHECKS: [string, string][] = [
   ['Read the live chain height', 'POST eth_blockNumber to evm-testnet.qore.host — returns the current Diana block.'],
   ['Read the PQC parameters', 'GET /qorechain/pqc/v1/params — signature algorithm, hybrid mode, security level.'],
   ['Inspect the signature fixture', '4,627 deterministic test-vector bytes in src/data/signatureFixture.ts, sha256 in snapshot.json.'],
-  ['Confirm no vault is deployed yet', 'src/data/snapshot.json: contract.deployed is false. No tx hashes exist — none are claimed.'],
+  ['Confirm the vault is deployed', 'src/data/snapshot.json: contract.deployed is true — LockstepVault 0x207b05a55f740b238c649a9aa799b792536d046a, deploy tx 0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165, block 10946013. No createSecret/approve/veto/release tx exists on the vault yet — none are claimed.'],
 ];
 
 const FAQ: [string, string][] = [
@@ -356,7 +356,7 @@ export default function Landing() {
               ['0:00', 'Read the live block', 'POST eth_blockNumber to evm-testnet.qore.host. The number on this page updates every 15 seconds.'],
               ['0:10', 'Check the PQC params', 'GET /qorechain/pqc/v1/params — dilithium5, hybrid mode required, security level 5.'],
               ['0:25', 'Inspect the fixture', '4,627 deterministic test-vector bytes in src/data/signatureFixture.ts, sha256 in snapshot.json.'],
-              ['0:45', 'Confirm what is not claimed', 'snapshot.json says contract.deployed is false. No vault tx hashes exist — none are claimed here.'],
+              ['0:45', 'Confirm what is not claimed', 'Vault is deployed (0x207b05a5…, block 10946013) but no createSecret/approve/veto/release tx exists on it yet — none are claimed here.'],
             ].map(([t, h, p], i) => (
               <div className="lk-judges__step" key={t}>
                 <span className="lk-judges__time lk-nums">{t}</span>
