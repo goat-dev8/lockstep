@@ -279,7 +279,7 @@ storage consideration, not a chain limit.
 | Tests | **LIVE (re-run)** — forge 37/37, CLI 51/51, web 58/58; see table above |
 | QCAI Stage 1 85/100 | **LIVE report + pinned raw JSON** — see "Proof — QCAI"; finding verdicts are first-hand code review, not the auditor's word |
 | QoreSeal envelope sizes | **RECORDED** — offline probe measurements, not re-run this pass |
-| Frontend numbers | Every figure on the site is tagged **LIVE / RECORDED / ILLUSTRATION** in the UI; when the chain is unreachable it falls back to a labelled recorded snapshot (`web/src/data/snapshot.json`, captured 29 Nov 2026 07:59 EET, block 10953136) |
+| Frontend numbers | Every figure on the site is tagged **LIVE / RECORDED / ILLUSTRATION** in the UI; when the chain is unreachable it falls back to a labelled recorded snapshot (`web/src/data/snapshot.json`, captured 29 Nov 2026 21:27 EET, block 10986201) |
 | Native PQ multisig (Option B) | **NOT BUILT — TODO, stated as a limit.** See "Limits" below. No tx, no contract, no claim |
 | Harsh QA, 29 Nov 2026 (VM) | **14 Lockstep defects found** (report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29.md`, outside this repo). Fix numbers are **not** claimed here — they are re-verified in the final verification round before this README is updated |
 | QCAI Stage 2 | **NOT RUN YET** — no score exists to quote |

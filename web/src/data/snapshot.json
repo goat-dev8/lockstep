@@ -1,8 +1,8 @@
 {
-  "capturedAt": "2026-11-29T07:59:42+02:00",
+  "capturedAt": "2026-11-29T21:27:20+02:00",
   "chainId": 9800,
   "rpc": "https://evm-testnet.qore.host",
-  "liveBlock": 10953136,
+  "liveBlock": 10986201,
   "chainIdHex": "0x2648",
   "pqcParams": {
     "pqc_primary": true,
@@ -30,6 +30,6 @@
     "deployBlock": 10952769,
     "ethGetCodeBytes": 9179,
     "sourceCommit": "93c9c7b",
-    "note": "LockstepVault LIVE on Diana since 29 Nov 2026 (redeploy), verified by eth_getCode (9,179 bytes) against a fresh Foundry build of commit 93c9c7b — byte-for-byte match (keccak256 0x65ada0965f9a9caee94c9c756c25bcca820ba890ead389b5cbcb6d6e7011817c). Previous vault 0x207b05a55f740b238c649a9aa799b792536d046a (block 10946013, 7,950 bytes) is superseded. Live txs on this vault: live-test.mjs 29/29 (requests 3-6: vetoed/released/expired) + CLI live-2 (requests 7-9: request 7 RELEASED with DUMMY payload decrypted, request 8 VETOED, request 9 in DELAY after veto). nextRequestId 10 at capture; request statuses VETOED,PENDING,DELAY,VETOED,PENDING,RELEASED,PENDING,RELEASED,VETOED,DELAY."
+    "note": "LockstepVault LIVE on Diana since 29 Nov 2026 (redeploy), verified by eth_getCode (9,179 bytes) against a fresh Foundry build of commit 93c9c7b — byte-for-byte match (keccak256 0x65ada0965f9a9caee94c9c756c25bcca820ba890ead389b5cbcb6d6e7011817c). Previous vault 0x207b05a55f740b238c649a9aa799b792536d046a (block 10946013, 7,950 bytes) is superseded. Live txs on this vault: live-test.mjs 29/29 (requests 3-6: vetoed/released/expired) + CLI live-2 (requests 7-9: request 7 RELEASED with DUMMY payload decrypted, request 8 VETOED, request 9 in DELAY after veto). nextRequestId 10 at capture; request statuses VETOED,PENDING,DELAY,VETOED,PENDING,RELEASED,PENDING,RELEASED,VETOED,DELAY. Audit trail reads eth_getLogs live from the deploy block (48 events at capture)."
   }
 }
