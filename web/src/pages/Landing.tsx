@@ -6,6 +6,7 @@ import { Nav } from '../components/Nav';
 import { VaultDoor } from '../components/VaultDoor';
 import { ExpandingCta, SvgCheck } from '../components/sections';
 import { fetchPqcParams, snapshot, useChainHeight } from '../lib/live';
+import { EXPLORER_TX, useVaultEvents } from '../lib/vaultEvents';
 import { SIGNATURE_FIXTURE_SHA256 } from '../data/signatureFixture';
 
 /* Below-fold sections load on demand, not in the first paint. */
@@ -126,6 +127,7 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
   const [params, setParams] = useState<Record<string, unknown> | null>(null);
   useEffect(() => { fetchPqcParams().then(setParams); }, []);
   const p = params ?? snapshot.pqcParams;
+  const vaultEvents = useVaultEvents();
   const stageRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: stageRef, offset: ['start 0.7', 'end 0.6'] });
   const [active, setActive] = useState(0);
@@ -169,6 +171,42 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
               <span className="dim" style={{ marginLeft: 8 }}>block height updates every 15s</span>
             </div>
           </div>
+
+        {/* Latest vault events — live eth_getLogs from the deployed vault,
+            newest first. The walkthrough above is staged; these rows are
+            the chain itself. */}
+        <div style={{ marginTop: 36 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+            <h3 style={{ color: '#e9dcb8', margin: 0 }}>Latest vault events</h3>
+            {vaultEvents.status === 'live' && (
+              <Tag kind="LIVE" title={`Read with eth_getLogs from ${snapshot.contract.address} on this visit`} />
+            )}
+          </div>
+          {vaultEvents.status === 'loading' && (
+            <p className="lk-small" style={{ color: '#8a8371', marginTop: 12 }}>Reading eth_getLogs from the vault…</p>
+          )}
+          {vaultEvents.status === 'error' && (
+            <p className="lk-small" style={{ color: '#8a8371', marginTop: 12 }}>The chain read failed on this visit ({vaultEvents.error}) — the events below could not be loaded. Nothing is shown in their place.</p>
+          )}
+          {vaultEvents.status === 'live' && (
+            <>
+              <div className="lk-term" style={{ marginTop: 12 }}>
+                {[...vaultEvents.events].slice(-5).reverse().map((e) => (
+                  <div key={`${e.txHash}-${e.logIndex}`}>
+                    <span className="ok">{e.name}</span>{' '}
+                    <span style={{ color: '#e9dcb8' }}>{e.detail}</span>{' '}
+                    <span className="dim">· block {e.block.toLocaleString('en-US')} · </span>
+                    <a href={`${EXPLORER_TX}${e.txHash}`} target="_blank" rel="noreferrer" style={{ color: '#e9dcb8' }}>tx {e.txHash.slice(0, 10)}… ↗</a>
+                  </div>
+                ))}
+              </div>
+              <p className="lk-small" style={{ color: '#8a8371', marginTop: 12 }}>
+                {vaultEvents.events.length} events since deploy block {snapshot.contract.deployBlock.toLocaleString('en-US')} — every approval, veto, re-seal and release on the vault.{' '}
+                <a href={`${EXPLORER}/address/${snapshot.contract.address}`} target="_blank" rel="noreferrer" style={{ color: '#e9dcb8' }}>See them all in the explorer ↗</a>
+              </p>
+            </>
+          )}
+        </div>
       </div>
     </section>
   );

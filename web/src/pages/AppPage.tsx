@@ -5,6 +5,7 @@ import { Nav } from '../components/Nav';
 import { B4Panels } from '../components/B4Panels';
 import { VaultActions } from '../components/VaultActions';
 import { fetchPqcParams, snapshot, useChainHeight, QUORUM, VAULT } from '../lib/live';
+import { EXPLORER_TX, useVaultEvents } from '../lib/vaultEvents';
 import {
   DIANA_CHAIN_ID,
   QOREX_CHROME_DOWNLOAD_URL,
@@ -70,11 +71,11 @@ const ENVELOPES = [
 });
 const CIPHERTEXT_HASH = 'bc22242e94680f946b7ef55d6e873451840e2d7368eac8112c189ca67d395d38';
 
-/* Walkthrough audit trail — ILLUSTRATION. Stays ILLUSTRATION until
-   eth_getLogs is wired: the vault is already deployed and live events
-   exist (see Live vault state above). Fixture blocks are derived from
-   the recorded snapshot height, so they can never drift away from the
-   live chain the way hand-typed numbers did. */
+/* Walkthrough audit trail — ILLUSTRATION, kept only under the live rows
+   below so the staged demo still has its example. The live events now
+   come from eth_getLogs (see vaultEvents.ts); fixture blocks are derived
+   from the recorded snapshot height, so they can never drift away from
+   the live chain the way hand-typed numbers did. */
 const fixtureBlock = (offset: number) => snapshot.liveBlock - offset;
 const AUDIT = [
   { event: 'SecretCreated', detail: 'secret-01 · n=3, k=2, delay 10 blocks', when: `fixture block ${fixtureBlock(200).toLocaleString('en-US')}` },
@@ -114,6 +115,9 @@ export default function AppPage() {
 
   /* --- Wallet (QoreX via EIP-6963 / window.qorex, generic window.ethereum fallback) --- */
   const vaultLive = useVaultState();
+  /* Live vault events (eth_getLogs from the deploy block) — the Audit
+     trail panel below. */
+  const vaultEvents = useVaultEvents();
   const [wallets, setWallets] = useState<DetectedWallet[] | null>(null);
   const [selectedRdns, setSelectedRdns] = useState<string>('');
   const [address, setAddress] = useState<string | null>(null);
@@ -664,13 +668,46 @@ export default function AppPage() {
             ]} />
           </section>
 
-          {/* Audit trail */}
+          {/* Audit trail — LIVE events from eth_getLogs, newest first.
+              The staged walkthrough rows sit underneath, labelled
+              ILLUSTRATION, and are never presented as chain data. */}
           <section className="lk-panel" aria-label="Audit trail">
             <div className="lk-panel__head">
               <h2>Audit trail</h2>
-              <Tag kind="ILLUSTRATION" title="Walkthrough events (fixture blocks). The vault is deployed and live events exist — see Live vault state above; these rows do not come from eth_getLogs yet." />
+              {vaultEvents.status === 'live' && (
+                <Tag kind="LIVE" title={`Read with eth_getLogs from ${VAULT.address} on this visit — ${vaultEvents.events.length} events since deploy block ${VAULT.deployBlock.toLocaleString('en-US')}`} />
+              )}
             </div>
-            <p className="lk-panel__lead">Every approval, veto, re-seal and release is an on-chain event with a block height. The rows below are a staged fixture, not those events — the live requests are in Live vault state above; this panel does not read eth_getLogs yet.</p>
+            <p className="lk-panel__lead">Every approval, veto, re-seal and release is an on-chain event with a block height. The rows below are those events, read live from the vault with eth_getLogs — newest first, each linking to its transaction in the explorer.</p>
+            {vaultEvents.status === 'loading' && (
+              <p className="lk-small lk-muted" style={{ marginTop: 12 }}>Reading eth_getLogs from the vault…</p>
+            )}
+            {vaultEvents.status === 'error' && (
+              <p className="lk-small" style={{ marginTop: 12 }}>The live chain read failed on this visit ({vaultEvents.error}) — no events could be loaded, so nothing is shown in their place. The walkthrough rows below are still only an illustration.</p>
+            )}
+            {vaultEvents.status === 'live' && (
+              <>
+                <div className="lk-audit" style={{ marginTop: 12 }}>
+                  {[...vaultEvents.events].reverse().slice(0, 10).map((e) => (
+                    <div className="lk-audit__row" key={`${e.txHash}-${e.logIndex}`}>
+                      <b style={{ minWidth: 140 }}>{e.name}</b>
+                      <span style={{ flex: 1 }}>{e.detail}</span>
+                      <span className="lk-muted lk-nums">block {e.block.toLocaleString('en-US')}</span>
+                      <a href={`${EXPLORER_TX}${e.txHash}`} target="_blank" rel="noreferrer" className="lk-mono" style={{ color: 'var(--lk-brass-deep)' }}>tx {e.txHash.slice(0, 10)}… ↗</a>
+                    </div>
+                  ))}
+                </div>
+                <p className="lk-small lk-muted" style={{ marginTop: 12 }}>
+                  Showing the latest 10 of {vaultEvents.events.length} events since deploy block {VAULT.deployBlock.toLocaleString('en-US')}
+                  {vaultEvents.fetchedAt ? ` · read ${new Date(vaultEvents.fetchedAt).toLocaleTimeString('en-GB')}` : ''}.
+                </p>
+              </>
+            )}
+            <h3 style={{ marginTop: 20, fontSize: 15 }}>Walkthrough — illustration</h3>
+            <div className="lk-panel__head" style={{ marginTop: 6 }}>
+              <span className="lk-muted lk-small">Staged demo rows for the walkthrough above — not chain data.</span>
+              <Tag kind="ILLUSTRATION" title="Walkthrough events (fixture blocks). The live events are the rows above, read with eth_getLogs." />
+            </div>
             <div className="lk-audit" style={{ marginTop: 12 }}>
               {AUDIT.map((a, i) => (
                 <div className="lk-audit__row" key={i}>
