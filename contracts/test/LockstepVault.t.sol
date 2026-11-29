@@ -26,7 +26,9 @@ contract LockstepVaultTest is Test {
     uint8 constant K = 2;
     uint16 constant DELAY = 10;
 
-    string constant NPM = "/home/hatch/workspace/qorechain-friend/lockstep/probes/npm";
+    // Relative to the foundry project root (lockstep/contracts/); never an
+    // absolute machine path, so `forge test` works for judges and in CI.
+    string constant NPM = "../probes/npm";
 
     function setUp() public {
         vault = new LockstepVault();
