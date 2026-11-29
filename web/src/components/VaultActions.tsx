@@ -50,12 +50,16 @@ export function VaultActions({
   onDiana,
   chainBlock,
   liveSecrets,
+  onAction,
 }: {
   address: string | null;
   provider: Eip1193Provider | null;
   onDiana: boolean;
   chainBlock: number | null;
   liveSecrets: Record<string, LiveSecret>;
+  /** Called with the tx hash when an action lands on chain — the /app flow
+      stepper marks step 4 done only on a real tx. */
+  onAction?: (txHash: string) => void;
 }) {
   const firstSecret = Object.entries(liveSecrets)[0];
   const liveDelay = firstSecret ? firstSecret[1].delayBlocks : 10;
@@ -133,6 +137,7 @@ export function VaultActions({
         ciphertextHash: ciphertextHash.trim(),
       });
       setNote(`Secret created on chain: tx ${txHash} · block ${blockNumber}. Its id is ${secretId.trim()} — open a request for it below.`);
+      onAction?.(txHash);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Create failed.');
     } finally {
@@ -170,6 +175,7 @@ export function VaultActions({
         expiryBlock: chainBlock + delayBlocks + 100,
       });
       setNote(`Request opened on chain: tx ${txHash} · block ${blockNumber}. Members can now approve it (QoreX panel below) — or veto it once it enters delay.`);
+      onAction?.(txHash);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed.');
     } finally {
@@ -191,6 +197,7 @@ export function VaultActions({
       const { releaseViaWallet } = await loadBrowserWallet();
       const { txHash, blockNumber } = await releaseViaWallet(provider, address, VAULT.address, requestId);
       setNote(`Request #${requestId} released on chain: tx ${txHash} · block ${blockNumber}.`);
+      onAction?.(txHash);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Release failed. It only succeeds after the delay, once k re-seals are committed.');
     } finally {

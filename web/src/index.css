@@ -545,7 +545,7 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-panel p, .lk-notice { text-wrap: pretty; overflow-wrap: break-word; }
 
 /* App dashboard */
-.lk-app { padding: 120px 0 80px; min-height: 100dvh; }
+.lk-app { padding: 0 0 80px; min-height: 100dvh; }
 .lk-app__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 8px; }
 .lk-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 28px 0; }
 @media (max-width: 900px) { .lk-cards { grid-template-columns: repeat(2, 1fr); } }
@@ -591,4 +591,139 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
   .lk-skel { animation: none; }
   .lk-spin-slow { animation: none; }
   .lk-vault { height: auto; }
+}
+
+/* ---- /app rebuild (29 Nov 2026): hero + flow + proof band ---- */
+
+/* App hero — the dark vault room, one claim + one live status line + the
+   dial. The dial is Lockstep's own mark (46 ticks, 3 member keys, 2-of-3
+   hub), drawn in code in VaultDial.tsx — not Clawback's claw-slash. */
+.lk-apphero {
+  background:
+    radial-gradient(700px 480px at 78% 40%, rgba(233, 196, 106, 0.16), rgba(233, 196, 106, 0) 68%),
+    var(--lk-dark);
+  color: var(--lk-paper);
+  padding: 132px 0 44px;
+}
+.lk-apphero__in { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 32px; align-items: center; }
+.lk-apphero h1 { color: var(--lk-paper); }
+.lk-apphero__lead { color: #cfc8b8; font-size: 1.1rem; max-width: 56ch; margin-top: 10px; }
+.lk-apphero__status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 16px; font-size: 0.95rem; color: #b8b09c; }
+.lk-apphero__status a { color: var(--lk-brass-soft); }
+.lk-apphero__sandbox { margin-top: 10px; font-size: 0.9rem; color: #8a8371; }
+.lk-apphero .lk-btn { margin-top: 20px; }
+.lk-apphero__dial { width: 280px; height: 280px; justify-self: center; }
+@media (max-width: 900px) {
+  .lk-apphero { padding-top: 116px; }
+  .lk-apphero__in { grid-template-columns: minmax(0, 1fr); }
+  .lk-apphero__dial { display: none; }
+}
+
+/* Vault dial SVG */
+.lk-dial__outer { fill: none; stroke: #c9a13b; stroke-width: 2; opacity: 0.9; }
+.lk-dial__tick { stroke: #8c6a1f; stroke-width: 1.5; }
+.lk-dial__tick--major { stroke: #e9dcb8; stroke-width: 2; }
+.lk-dial__inner { fill: none; stroke: #3a3122; stroke-width: 1.5; }
+.lk-dial__key { fill: var(--lk-dark-2); stroke: #c9a13b; stroke-width: 1.5; }
+.lk-dial__key-label { fill: #e9dcb8; font-family: ui-monospace, Menlo, monospace; font-size: 10px; font-weight: 700; }
+.lk-dial__hub { fill: var(--lk-brass-deep); stroke: #e9dcb8; stroke-width: 1.5; }
+.lk-dial__hole { fill: #16130e; }
+.lk-dial__hub-label { fill: #fff8e6; font-family: ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 700; }
+.lk-dial__ring { transform-box: fill-box; transform-origin: center; animation: lk-dial-spin 120s linear infinite; }
+@keyframes lk-dial-spin { to { transform: rotate(360deg); } }
+
+/* Flow stepper — four tumblers on a brass rail. The rail fill is driven by
+   --lk-fill (done steps / 4) and animates with transform only. */
+.lk-flowpanel { margin-top: 28px; }
+.lk-flow { position: relative; list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.lk-flow__rail { position: absolute; top: 22px; left: 12.5%; right: 12.5%; height: 2px; }
+.lk-flow__rail-track { position: absolute; inset: 0; background: #e8e2d2; border-radius: 999px; }
+.lk-flow__rail-fill { position: absolute; inset: 0; background: var(--lk-brass); border-radius: 999px; transform: scaleX(var(--lk-fill, 0)); transform-origin: left; transition: transform 0.8s var(--lk-ease); }
+.lk-flow__step { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.lk-flow__tumbler { position: relative; width: 44px; height: 44px; flex: none; }
+.lk-flow__tumbler-ring { fill: var(--lk-surface); stroke: var(--lk-line); stroke-width: 2; }
+.lk-flow__tumbler-n { fill: var(--lk-ink-soft); font-family: ui-monospace, Menlo, monospace; font-size: 15px; font-weight: 700; }
+.lk-flow__tumbler-tick { fill: none; stroke: #fff8e6; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.lk-flow__step.is-done .lk-flow__tumbler-ring { fill: var(--lk-brass); stroke: var(--lk-brass); }
+.lk-flow__step.is-current .lk-flow__tumbler-ring { stroke: var(--lk-brass-deep); stroke-width: 2.5; }
+.lk-flow__step.is-next { opacity: 0.75; }
+.lk-flow__pulse { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--lk-brass); animation: lk-flow-pulse 2s ease-out infinite; pointer-events: none; }
+@keyframes lk-flow-pulse { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
+.lk-flow__link { font-weight: 700; font-size: 1.05rem; color: var(--lk-ink); text-decoration: none; overflow-wrap: anywhere; }
+.lk-flow__link:hover { color: var(--lk-brass-deep); text-decoration: underline; }
+.lk-flow__state { font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--lk-line); color: var(--lk-muted); }
+.lk-flow__state--done { background: #e2efe4; border-color: #bcd8c2; color: #245c33; }
+.lk-flow__state--current { background: #f7efdb; border-color: #d9c489; color: var(--lk-brass-deep); }
+.lk-flow__detail { font-size: 0.9rem; color: var(--lk-muted); overflow-wrap: anywhere; }
+
+/* Proof band — dark vault-room strip: live counters + latest tx chips. */
+.lk-proofband { position: relative; overflow: hidden; background: var(--lk-dark); color: var(--lk-paper); border-radius: 16px; padding: 28px; margin-bottom: 16px; }
+/* The dial is pure backdrop at the right edge: on wide screens the content
+   keeps 230px clear of it, so no number or chip ever runs underneath it. */
+.lk-proofband__dial { position: absolute; right: -30px; top: -50px; width: 300px; height: 300px; opacity: 0.3; pointer-events: none; }
+@media (min-width: 1101px) { .lk-proofband__in { padding-right: 230px; } }
+@media (max-width: 1100px) { .lk-proofband__dial { display: none; } }
+.lk-proofband__in { position: relative; z-index: 1; }
+.lk-proofband__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+.lk-proofband__head h2 { color: var(--lk-paper); margin-bottom: 0; }
+.lk-proofband__head .lk-tag--live { background: #1d2b1f; border-color: #2e5c38; color: #8fd6a8; }
+.lk-proofband__head .lk-tag--snapshot { background: #221d15; border-color: #3a3122; color: #b8b09c; }
+.lk-proofband__lead { color: #b8b09c; margin-top: 8px; }
+.lk-proofband__nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.lk-proofband__num { min-width: 0; border-top: 2px solid #3a3122; padding-top: 12px; }
+.lk-proofband__value { display: block; font-family: "Iowan Old Style", Georgia, serif; font-size: 2rem; font-weight: 700; color: #f5f1e8; line-height: 1.1; overflow-wrap: anywhere; }
+.lk-proofband__label { display: block; font-size: 0.85rem; color: #8a8371; margin-top: 4px; }
+.lk-proofband__txs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.lk-proofband__txs-label { font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--lk-brass-soft); margin-right: 4px; }
+.lk-proofband__txs-empty { font-size: 0.9rem; color: #8a8371; }
+.lk-txchip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; background: var(--lk-dark-2); border: 1px solid #3a3122; border-radius: 12px; padding: 6px 8px 6px 14px; min-width: 0; max-width: 100%; }
+.lk-txchip__name { font-weight: 700; font-size: 0.9rem; color: #e9dcb8; }
+.lk-txchip__detail { font-size: 0.85rem; color: #b8b09c; overflow-wrap: anywhere; }
+.lk-txchip__copy { min-height: 44px; padding: 8px 12px; border-radius: 999px; border: 1px solid #55503f; background: transparent; color: #e9dcb8; cursor: pointer; font-size: 0.8rem; }
+.lk-txchip__copy:hover { border-color: #e9dcb8; }
+.lk-txchip__link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: #e9dcb8; text-decoration: none; font-size: 1.1rem; }
+.lk-proofband__foot { margin-top: 18px; font-size: 0.9rem; color: #8a8371; overflow-wrap: anywhere; }
+.lk-proofband__foot a { color: var(--lk-brass-soft); }
+
+/* Wallet + live vault side by side. min-w-0 on both children: the live
+   table's 648px min-width must not blow the grid track out (same guard as
+   the Clawback rebuild). */
+.lk-app__duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.lk-app__duo > * { min-width: 0; }
+
+/* Walkthrough — staged demo, collapsed by default. */
+.lk-walkthrough__summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; list-style: none; font-size: 1.05rem; }
+.lk-walkthrough__summary::-webkit-details-marker { display: none; }
+.lk-walkthrough__summary::marker { content: ''; }
+.lk-walkthrough__summary::after { content: '+'; font-size: 1.5rem; line-height: 1; color: var(--lk-brass-deep); font-weight: 700; }
+details[open] > .lk-walkthrough__summary::after { content: '−'; }
+.lk-walkthrough section { margin-top: 16px; }
+.lk-walkthrough__audit { margin-top: 20px; }
+.lk-walkthrough__audit summary { cursor: pointer; list-style: none; }
+.lk-walkthrough__audit summary::-webkit-details-marker { display: none; }
+.lk-walkthrough__audit summary::marker { content: ''; }
+
+@media (max-width: 1024px) {
+  .lk-app__duo { grid-template-columns: minmax(0, 1fr); }
+  .lk-proofband__nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  /* Flow goes vertical: the rail runs down the tumbler column. */
+  .lk-flow { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .lk-flow__rail { left: 21px; right: auto; top: 24px; bottom: 24px; width: 2px; height: auto; }
+  .lk-flow__rail-fill { transform: scaleY(var(--lk-fill, 0)); transform-origin: top; }
+  .lk-flow__step { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; align-items: start; }
+  .lk-flow__tumbler { grid-row: 1 / span 3; }
+  .lk-flow__link { grid-column: 2; }
+  .lk-flow__state { grid-column: 2; justify-self: start; }
+  .lk-flow__detail { grid-column: 2; }
+}
+@media (max-width: 640px) {
+  .lk-proofband { padding: 22px 18px; }
+  .lk-proofband__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lk-proofband__value { font-size: 1.7rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-flow__pulse, .lk-dial__ring { animation: none; }
+  .lk-flow__rail-fill { transition: none; }
 }
