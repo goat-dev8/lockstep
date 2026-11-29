@@ -690,6 +690,33 @@ export interface LiveSecret {
   k: number;
   delayBlocks: number;
   ciphertextHash: string;
+  /** The three share commits, as read by getSecret. Two secrets with the
+      same ciphertext hash AND the same share commits are the same payload
+      re-sealed — not two distinct secrets (see duplicateSecretGroups). */
+  shareCommits: string[];
+}
+
+/** A PENDING request whose expiry block has passed: the contract has no
+    EXPIRED state, so it still reads PENDING on chain — but _liveRequest
+    reverts RequestExpired() for any approve / veto / re-seal on it
+    (block.number > expiryBlock). The dashboard must never present it as
+    actionable. */
+export function isRequestExpired(expiryBlock: number, block: number | null): boolean {
+  return block !== null && block > expiryBlock;
+}
+
+/** Groups of secret ids that are the same payload re-sealed: identical
+    ciphertext hash and identical share commits. Each group of size n holds
+    n − 1 duplicate secrets. */
+export function duplicateSecretGroups(secrets: Record<string, LiveSecret>): string[][] {
+  const byPayload = new Map<string, string[]>();
+  for (const [id, s] of Object.entries(secrets)) {
+    const key = `${s.ciphertextHash}|${s.shareCommits.join(',')}`;
+    const group = byPayload.get(key) ?? [];
+    group.push(id);
+    byPayload.set(key, group);
+  }
+  return [...byPayload.values()].filter((g) => g.length > 1);
 }
 
 export interface MemberCard {
@@ -770,14 +797,14 @@ export async function fetchVaultState(rpcUrl: string = RPC_URL): Promise<VaultSt
     });
     if (!secrets[secretId]) {
       const sRaw = await ethCall(rpcUrl, vault, VAULT_IFACE.encodeFunctionData('getSecret', [secretId]));
-      const [members, kRaw, delayBlocksRaw, , ciphertextHash] = VAULT_IFACE.decodeFunctionResult('getSecret', sRaw) as unknown as [
+      const [members, kRaw, delayBlocksRaw, shareCommits, ciphertextHash] = VAULT_IFACE.decodeFunctionResult('getSecret', sRaw) as unknown as [
         string[],
         bigint,
         bigint,
         string[],
         string,
       ];
-      secrets[secretId] = { members, k: Number(kRaw), delayBlocks: Number(delayBlocksRaw), ciphertextHash };
+      secrets[secretId] = { members, k: Number(kRaw), delayBlocks: Number(delayBlocksRaw), shareCommits, ciphertextHash };
     }
   }
   return { requestCount: count, requests, secrets, fetchedAt: new Date().toISOString(), source: 'live' };
@@ -820,6 +847,10 @@ export interface MyPendingRequest {
   requestedByMe: boolean;
   hasApproved: boolean | null; // null when I am not a member of this secret
   hasResealed?: boolean | null; // only read for requests in DELAY
+  /** True when the live block at read time is past expiryBlock: the vault
+      still reports PENDING (no EXPIRED state) but refuses any action on
+      it with RequestExpired(). Null when no live block was supplied. */
+  expired: boolean | null;
 }
 
 export interface MyMembership {
@@ -835,8 +866,10 @@ export interface MyMembership {
   inDelay: MyPendingRequest[];
 }
 
-/** For each live secret: my member index (if any) and, for every pending request, whether I already approved on chain. */
-export async function fetchMyMembership(address: string, vaultState: VaultState, rpcUrl: string = RPC_URL): Promise<MyMembership[]> {
+/** For each live secret: my member index (if any) and, for every pending request, whether I already approved on chain.
+    blockNumber is the live Diana height at read time (null when unknown);
+    it is only used to flag requests that are already expired. */
+export async function fetchMyMembership(address: string, vaultState: VaultState, rpcUrl: string = RPC_URL, blockNumber: number | null = null): Promise<MyMembership[]> {
   const me = getAddress(address).toLowerCase();
   const out: MyMembership[] = [];
   for (const [secretId, secret] of Object.entries(vaultState.secrets)) {
@@ -864,6 +897,7 @@ export async function fetchMyMembership(address: string, vaultState: VaultState,
         requestedByMe: r.requester.toLowerCase() === me,
         hasApproved,
         hasResealed,
+        expired: blockNumber === null ? null : isRequestExpired(r.expiryBlock, blockNumber),
       };
       if (r.statusName === 'PENDING') pending.push(entry);
       else inDelay.push(entry);

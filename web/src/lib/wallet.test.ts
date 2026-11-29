@@ -30,6 +30,8 @@ import {
   evmAddressToBech32,
   qorBech32ToEvmAddress,
   describePqcIneligibility,
+  duplicateSecretGroups,
+  isRequestExpired,
   QorexSignatureShapeError,
   SIGN_ARBITRARY_PREFIX,
   SIGN_ARBITRARY_GATE,
@@ -159,6 +161,7 @@ describe('fetchMyMembership', () => {
           k: 2,
           delayBlocks: 10,
           ciphertextHash: '0x1ce227242b104c4a7916a9a65823d4109b18309e02d80050810e2ebd63781c96',
+          shareCommits: ['0x' + '11'.repeat(32), '0x' + '22'.repeat(32), '0x' + '33'.repeat(32)],
         },
       },
       fetchedAt: new Date().toISOString(),
@@ -197,7 +200,7 @@ describe('fetchMyMembership', () => {
           statusName: 'PENDING',
         },
       ],
-      secrets: { [SECRET_ID]: { members: [REQUESTER], k: 1, delayBlocks: 10, ciphertextHash: '0x' + '00'.repeat(32) } },
+      secrets: { [SECRET_ID]: { members: [REQUESTER], k: 1, delayBlocks: 10, ciphertextHash: '0x' + '00'.repeat(32), shareCommits: [] } },
       fetchedAt: new Date().toISOString(),
       source: 'live',
     };
@@ -234,6 +237,7 @@ describe('fetchMyMembership', () => {
           k: 2,
           delayBlocks: 10,
           ciphertextHash: '0x1ce227242b104c4a7916a9a65823d4109b18309e02d80050810e2ebd63781c96',
+          shareCommits: ['0x' + '11'.repeat(32), '0x' + '22'.repeat(32), '0x' + '33'.repeat(32)],
         },
       },
       fetchedAt: new Date().toISOString(),
@@ -248,10 +252,10 @@ describe('fetchMyMembership', () => {
       'fetch',
       vi.fn(async () => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result: calls[i++] }) })),
     );
-    const mine = await fetchMyMembership(MEMBER_2, vaultState);
+    const mine = await fetchMyMembership(MEMBER_2, vaultState, undefined, 10947473);
     expect(mine[0].pending).toHaveLength(0);
     expect(mine[0].inDelay).toHaveLength(1);
-    expect(mine[0].inDelay[0]).toMatchObject({ id: 5, statusName: 'DELAY', hasApproved: true, hasResealed: false });
+    expect(mine[0].inDelay[0]).toMatchObject({ id: 5, statusName: 'DELAY', hasApproved: true, hasResealed: false, expired: true });
   });
 });
 
@@ -265,6 +269,24 @@ describe('helpers', () => {
     expect(walletErrorMessage({ code: 4100 })).toContain('4100');
     expect(walletErrorMessage({ code: 4902 })).toContain('4902');
     expect(walletErrorMessage(new Error('boom'))).toContain('boom');
+  });
+  it('isRequestExpired: past expiry is expired, expiry block itself is not', () => {
+    // The contract reverts only when block.number > expiryBlock.
+    expect(isRequestExpired(10952895, 10984104)).toBe(true);
+    expect(isRequestExpired(10952895, 10952895)).toBe(false);
+    expect(isRequestExpired(10952895, 10952894)).toBe(false);
+    expect(isRequestExpired(10952895, null)).toBe(false);
+  });
+
+  it('duplicateSecretGroups: same ciphertext hash + share commits is one payload re-sealed', () => {
+    const commits = ['0x' + '11'.repeat(32), '0x' + '22'.repeat(32), '0x' + '33'.repeat(32)];
+    const secrets = {
+      '0x07ab012c': { members: [], k: 2, delayBlocks: 10, ciphertextHash: '0x2ef460b0', shareCommits: commits },
+      '0xe627ff8e': { members: [], k: 2, delayBlocks: 10, ciphertextHash: '0x2ef460b0', shareCommits: commits },
+      '0xa5d632e5': { members: [], k: 2, delayBlocks: 10, ciphertextHash: '0xd90dcd32', shareCommits: ['0x' + '44'.repeat(32)] },
+    };
+    expect(duplicateSecretGroups(secrets)).toEqual([['0x07ab012c', '0xe627ff8e']]);
+    expect(duplicateSecretGroups({ '0xa5d632e5': secrets['0xa5d632e5'] })).toEqual([]);
   });
 });
 

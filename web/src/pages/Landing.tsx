@@ -195,7 +195,7 @@ const CHECKS: [string, string][] = [
 ];
 
 const FAQ: [string, string][] = [
-  ['What if two members collude?', 'They can release the secret. That is the accepted risk of k-of-n, and it is stated on the first screen of the app. Lockstep stops one compromised member, not k of them.'],
+  ['What if two members collude?', 'They can release the secret. That is the accepted risk of k-of-n, and it is stated in the hero at the top of this page. Lockstep stops one compromised member, not k of them.'],
   ['Can one member block everything with a veto?', 'Yes, during the delay window. That is the design: the veto is the safety valve. A veto ends that request, but a new request can be opened afterwards — one member cannot lock the secret forever.'],
   ['What if a member loses their key or refuses to approve?', 'A 2-of-3 vault still opens with the other two. If two members are gone, the secret stays sealed. Key rotation and member replacement are not built yet and are listed as a limitation.'],
   ['Is the demo secret real?', 'No. It is a sandbox credential created for this demo, labelled sandbox on the first screen. No real production credential is ever put on a public chain.'],
@@ -250,7 +250,7 @@ export default function Landing() {
               ['01', 'A member is away', 'The other two still open it. Two of three is the quorum — one absence changes nothing.', false],
               ['02', 'A member vetoes', 'The request ends on the spot. A new request can open afterwards — one member cannot lock the secret forever.', true],
               ['03', 'A member loses their key', 'The vault still opens with the other two. Lose two keys and the secret stays sealed — rotation is a listed limitation.', false],
-              ['04', 'Two members collude', 'They can release it. That is the accepted risk of k-of-n, stated on the first screen. Lockstep stops one compromised member, not k of them.', true],
+              ['04', 'Two members collude', 'They can release it. That is the accepted risk of k-of-n, stated in the hero above. Lockstep stops one compromised member, not k of them.', true],
             ].map(([n, h, p, dark]) => (
               <div key={n as string} className={`lk-scenarios__card ${dark ? 'is-dark' : ''}`} data-dark={dark ? true : undefined}>
                 <span className="lk-scenarios__n">{n as string}</span>
@@ -399,7 +399,7 @@ export default function Landing() {
               <tr><td>Seal</td><td className="lk-mono">ML-KEM-1024 envelopes, one per member</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Members</td><td className="lk-nums">n ≤ 16, threshold k set at creation</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Verification cost</td><td className="lk-nums">750,000 gas per approve() tx on chain; the pqcVerify check inside it is 2,000 gas (flat, docs)</td><td><Tag kind="LIVE" title="Receipts 0x1c811776… / 0x7c0a92c9… record 750,000 gas used" /></td></tr>
-              <tr><td>Delay</td><td>Counted in blocks, never wall time</td><td><Tag kind="RECORDED" /></td></tr>
+              <tr><td>Delay</td><td>10 blocks on the live vault (getSecret delayBlocks = 10) — counted in blocks, never wall time</td><td><Tag kind="LIVE" title="getSecret delayBlocks = 10, read live from the vault" /></td></tr>
               <tr><td>Veto</td><td>Any one member, during the delay only; ends the request</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Audit</td><td>Every approval, veto, re-seal and release is an on-chain event</td><td><Tag kind="RECORDED" /></td></tr>
             </tbody>

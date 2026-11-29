@@ -86,7 +86,7 @@ export function ExpandingCta() {
           </div>
           <Rise as="h2" className="lk-display" text="Check the vault before you trust it." />
           <p>Read-only here. No keys, no signing, no secrets typed into a page. The dashboard mixes live chain data with staged walkthrough panels — every panel is tagged LIVE or ILLUSTRATION, so you can tell which is which.</p>
-          <p className="lk-small" style={{ color: '#b8b09c' }}>The lock above is a scroll-driven illustration of the walkthrough — no live request is running.</p>
+          <p className="lk-small" style={{ color: '#b8b09c' }}>The lock above is a scroll-driven illustration of the walkthrough — the live vault's requests are read on /app, not here.</p>
           <Link to="/app" className="lk-btn lk-btn--light"><span>Open the app</span><span className="lk-btn__arrow">→</span></Link>
           <p className="lk-final__note">Testnet only. The demo secret is a sandbox credential, never a real one.</p>
         </div>

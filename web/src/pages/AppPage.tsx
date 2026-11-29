@@ -12,8 +12,11 @@ import {
   clearConnection,
   connectWallet,
   detectWallets,
+  duplicateSecretGroups,
+  evmAddressToBech32,
   fetchMyMembership,
   getNativeLaneStatus,
+  isRequestExpired,
   loadConnection,
   readChainId,
   readPqcKeyStatus,
@@ -67,9 +70,11 @@ const ENVELOPES = [
 });
 const CIPHERTEXT_HASH = 'bc22242e94680f946b7ef55d6e873451840e2d7368eac8112c189ca67d395d38';
 
-/* Walkthrough audit trail — ILLUSTRATION. Turns LIVE (eth_getLogs) once deployed.
-   Fixture blocks are derived from the recorded snapshot height, so they can
-   never drift away from the live chain the way hand-typed numbers did. */
+/* Walkthrough audit trail — ILLUSTRATION. Stays ILLUSTRATION until
+   eth_getLogs is wired: the vault is already deployed and live events
+   exist (see Live vault state above). Fixture blocks are derived from
+   the recorded snapshot height, so they can never drift away from the
+   live chain the way hand-typed numbers did. */
 const fixtureBlock = (offset: number) => snapshot.liveBlock - offset;
 const AUDIT = [
   { event: 'SecretCreated', detail: 'secret-01 · n=3, k=2, delay 10 blocks', when: `fixture block ${fixtureBlock(200).toLocaleString('en-US')}` },
@@ -78,6 +83,12 @@ const AUDIT = [
   { event: 'Approved', detail: 'member 2 · ML-DSA-87 signature, 4,627 bytes', when: `fixture block ${fixtureBlock(176).toLocaleString('en-US')}` },
   { event: 'DelayStarted', detail: 'release at request block + 10', when: `fixture block ${fixtureBlock(176).toLocaleString('en-US')}` },
 ];
+
+/* The vault's bech32 address (qor1…) — the multisig registry endpoint
+   only accepts bech32; the hex address is rejected with
+   "invalid bech32 address". Verified live 29 Nov 2026: the bech32 form
+   returns {"found":false,"multisig":null}. */
+const VAULT_BECH32 = evmAddressToBech32(VAULT.address);
 
 const STATUS_PILL: Record<string, string> = {
   PENDING: 'lk-pill--wait',
@@ -263,12 +274,12 @@ export default function AppPage() {
     let alive = true;
     setMembershipLoading(true);
     setMembershipError(null);
-    fetchMyMembership(address, vaultLive.data)
+    fetchMyMembership(address, vaultLive.data, undefined, chain.block)
       .then((m) => { if (alive) setMembership(m); })
       .catch((e) => { if (alive) setMembershipError(e instanceof Error ? e.message : 'Could not read membership.'); })
       .finally(() => { if (alive) setMembershipLoading(false); });
     return () => { alive = false; };
-  }, [address, vaultLive.data]);
+  }, [address, vaultLive.data, chain.block]);
 
   return (
     <div>
@@ -462,14 +473,29 @@ export default function AppPage() {
             )}
             {vaultLive.data ? (
               <div style={{ marginTop: 10 }}>
-                <FactRows label="Live vault counts" rows={[
-                  { label: 'Requests', value: (<b className="lk-nums">{vaultLive.data.requestCount} request{vaultLive.data.requestCount === 1 ? '' : 's'} on chain</b>), status: <Tag kind="LIVE" title={`nextRequestId, getRequest and getSecret read from ${VAULT.address} on this visit`} /> },
-                  { label: 'Pending', value: <span className="lk-nums">{vaultLive.data.requests.filter((r) => r.statusName === 'PENDING').length}</span> },
-                  { label: 'In delay', value: <span className="lk-nums">{vaultLive.data.requests.filter((r) => r.statusName === 'DELAY').length}</span> },
-                  { label: 'Released', value: <span className="lk-nums">{vaultLive.data.requests.filter((r) => r.statusName === 'RELEASED').length}</span> },
-                  { label: 'Vetoed', value: <span className="lk-nums">{vaultLive.data.requests.filter((r) => r.statusName === 'VETOED').length}</span> },
-                  { label: 'Read at', value: <span className="lk-nums">{new Date(vaultLive.data.fetchedAt).toLocaleTimeString('en-GB')}</span> },
-                ]} />
+                <FactRows label="Live vault counts" rows={(() => {
+                  const pending = vaultLive.data!.requests.filter((r) => r.statusName === 'PENDING');
+                  const expiredPending = pending.filter((r) => isRequestExpired(r.expiryBlock, chain.block));
+                  const actionable = pending.length - expiredPending.length;
+                  return [
+                    { label: 'Requests', value: (<b className="lk-nums">{vaultLive.data!.requestCount} request{vaultLive.data!.requestCount === 1 ? '' : 's'} on chain</b>), status: <Tag kind="LIVE" title={`nextRequestId, getRequest and getSecret read from ${VAULT.address} on this visit`} /> },
+                    { label: 'Pending', value: (<span className="lk-nums">{pending.length}{chain.block !== null && expiredPending.length > 0 ? ` · ${actionable} can still be approved, ${expiredPending.length} expired` : ''}</span>) },
+                    { label: 'In delay', value: <span className="lk-nums">{vaultLive.data!.requests.filter((r) => r.statusName === 'DELAY').length}</span> },
+                    { label: 'Released', value: <span className="lk-nums">{vaultLive.data!.requests.filter((r) => r.statusName === 'RELEASED').length}</span> },
+                    { label: 'Vetoed', value: <span className="lk-nums">{vaultLive.data!.requests.filter((r) => r.statusName === 'VETOED').length}</span> },
+                    { label: 'Read at', value: <span className="lk-nums">{new Date(vaultLive.data!.fetchedAt).toLocaleTimeString('en-GB')}</span> },
+                  ];
+                })()} />
+                {(() => {
+                  const pending = vaultLive.data!.requests.filter((r) => r.statusName === 'PENDING');
+                  const expiredPending = pending.filter((r) => isRequestExpired(r.expiryBlock, chain.block));
+                  const actionable = pending.length - expiredPending.length;
+                  return expiredPending.length > 0 ? (
+                    <p className="lk-small" style={{ marginTop: 10 }}>
+                      <b>Expired, not actionable:</b> the pending requests marked Expired below passed their expiry block, so the vault refuses any approve, veto or re-seal on them (<span className="lk-mono">RequestExpired</span>). The contract has no EXPIRED state — they still read PENDING on chain. As of block {chain.block?.toLocaleString('en-US')}, <b>{actionable} pending request{actionable === 1 ? '' : 's'} can still be approved</b>.
+                    </p>
+                  ) : null;
+                })()}
                 <div className="lk-tablewrap">
                 <table className="lk-table">
                   <thead>
@@ -478,10 +504,11 @@ export default function AppPage() {
                   <tbody>
                     {vaultLive.data.requests.map((r) => {
                       const secret = vaultLive.data!.secrets[r.secretId];
+                      const expired = r.statusName === 'PENDING' && isRequestExpired(r.expiryBlock, chain.block);
                       return (
                         <tr key={r.id}>
                           <td className="lk-nums">#{r.id}</td>
-                          <td><span className={`lk-pill ${STATUS_PILL[r.statusName] ?? 'lk-pill--muted'}`}>{r.statusName}</span></td>
+                          <td><span className={`lk-pill ${STATUS_PILL[r.statusName] ?? 'lk-pill--muted'}`}>{r.statusName}</span>{expired && <span className="lk-pill lk-pill--veto" title={`Expiry block ${r.expiryBlock.toLocaleString('en-US')} has passed — the vault refuses any approve, veto or re-seal on this request (RequestExpired).`} style={{ marginLeft: 6 }}>Expired</span>}</td>
                           <td className="lk-nums">{r.approvalCount}{secret ? ` of ${secret.members.length} (k=${secret.k})` : ''}</td>
                           <td className="lk-nums">{r.resealCount}</td>
                           <td className="lk-nums">{r.expiryBlock.toLocaleString('en-US')}</td>
@@ -501,6 +528,20 @@ export default function AppPage() {
                     { label: 'Ciphertext hash', value: <span className="lk-mono">{s.ciphertextHash.slice(0, 18)}…</span> },
                   ]} />
                 ))}
+                {(() => {
+                  const dups = duplicateSecretGroups(vaultLive.data!.secrets);
+                  if (dups.length === 0) return null;
+                  return (
+                    <p className="lk-small" style={{ marginTop: 10 }}>
+                      <b>Two of the {Object.keys(vaultLive.data!.secrets).length} secrets are the same payload:</b>{' '}
+                      {dups.map((g) => (
+                        <span key={g[0]}>
+                          <span className="lk-mono">{g[0].slice(0, 10)}…</span> and <span className="lk-mono">{g[1].slice(0, 10)}…</span> share the same ciphertext hash and the same three share commits — the second is a re-seal of the same dummy payload, not a distinct secret. So the vault holds {Object.keys(vaultLive.data!.secrets).length - dups.reduce((n, grp) => n + grp.length - 1, 0)} distinct payloads.
+                        </span>
+                      ))}
+                    </p>
+                  );
+                })()}
               </div>
             ) : (
               <p className="lk-small lk-muted" style={{ marginTop: 10 }}>Reading the vault from Diana…</p>
@@ -537,8 +578,8 @@ export default function AppPage() {
                 {m.pending.length > 0 && (
                   <FactRows label="Pending requests" rows={m.pending.map((pr) => ({
                     label: `Request #${pr.id}`,
-                    value: (<span><span className="lk-nums">{pr.approvalCount} approval{pr.approvalCount === 1 ? '' : 's'}</span>{' · '}expires block <span className="lk-nums">{pr.expiryBlock.toLocaleString('en-US')}</span>{pr.requestedByMe ? ' · requested by you' : ''}{m.isMember && !pr.hasApproved ? ' · not approved yet — approve below' : ''}</span>),
-                    status: m.isMember ? (pr.hasApproved ? <span className="lk-pill lk-pill--ok">Approved ✓</span> : <span className="lk-pill lk-pill--wait">Awaiting you</span>) : undefined,
+                    value: (<span><span className="lk-nums">{pr.approvalCount} approval{pr.approvalCount === 1 ? '' : 's'}</span>{' · '}expires block <span className="lk-nums">{pr.expiryBlock.toLocaleString('en-US')}</span>{pr.expired ? ' · expired — approve would revert (RequestExpired)' : ''}{pr.requestedByMe ? ' · requested by you' : ''}{m.isMember && !pr.hasApproved && !pr.expired ? ' · not approved yet — approve below' : ''}</span>),
+                    status: pr.expired ? <span className="lk-pill lk-pill--veto">Expired</span> : m.isMember ? (pr.hasApproved ? <span className="lk-pill lk-pill--ok">Approved ✓</span> : <span className="lk-pill lk-pill--wait">Awaiting you</span>) : undefined,
                   }))} />
                 )}
               </div>
@@ -561,7 +602,7 @@ export default function AppPage() {
           <section className="lk-panel" aria-label="Demo secret status">
             <div className="lk-panel__head">
               <h2>secret-01 — sandbox admin credential</h2>
-              <span><Tag kind="ILLUSTRATION" title="Walkthrough data. Turns LIVE when the vault contract is deployed and events are read with eth_getLogs." /> <span className="lk-pill lk-pill--wait">{WALKTHROUGH.state}</span></span>
+              <span><Tag kind="ILLUSTRATION" title="Walkthrough data. The vault is deployed and live requests exist — see Live vault state above." /> <span className="lk-pill lk-pill--wait">{WALKTHROUGH.state}</span></span>
             </div>
             <p className="lk-panel__lead">2-of-3 quorum · delay {WALKTHROUGH.delayBlocks} blocks · veto ends the request. <b>Sandbox — not real.</b></p>
             <FactRows label="Demo secret state" rows={[
@@ -576,7 +617,7 @@ export default function AppPage() {
                 each stage now shows its own state, so the bar can never
                 claim the secret is out before it is. */}
             <div style={{ margin: '18px 0 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>Release pipeline</span><Tag kind="ILLUSTRATION" title="Walkthrough stages. Turns LIVE when a real request runs on the deployed vault." />
+              <span>Release pipeline</span><Tag kind="ILLUSTRATION" title="Walkthrough stages. Live requests already exist on the vault — see Live vault state above; this pipeline still shows the staged demo." />
             </div>
             <div className="lk-pipeline" role="list" aria-label="Release pipeline, walkthrough">
               <div className="lk-pipeline__stage is-done" role="listitem">
@@ -626,9 +667,9 @@ export default function AppPage() {
           <section className="lk-panel" aria-label="Audit trail">
             <div className="lk-panel__head">
               <h2>Audit trail</h2>
-              <Tag kind="ILLUSTRATION" title="Walkthrough events. Once the vault is deployed these rows come from eth_getLogs and link to the explorer." />
+              <Tag kind="ILLUSTRATION" title="Walkthrough events (fixture blocks). The vault is deployed and live events exist — see Live vault state above; these rows do not come from eth_getLogs yet." />
             </div>
-            <p className="lk-panel__lead">Every approval, veto, re-seal and release is an on-chain event with a block height.</p>
+            <p className="lk-panel__lead">Every approval, veto, re-seal and release is an on-chain event with a block height. The rows below are a staged fixture, not those events — the live requests are in Live vault state above; this panel does not read eth_getLogs yet.</p>
             <div className="lk-audit" style={{ marginTop: 12 }}>
               {AUDIT.map((a, i) => (
                 <div className="lk-audit__row" key={i}>
@@ -648,7 +689,8 @@ export default function AppPage() {
               { label: 'Deploy tx', value: <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a> },
               { label: 'Deploy block', value: <span className="lk-nums">{VAULT.deployBlock.toLocaleString('en-US')}</span> },
               { label: 'Bytecode', value: '9,179 bytes — matches the current source (commit 93c9c7b) byte-for-byte, verified by eth_getCode.' },
-              { label: 'Registry endpoint', value: <span className="lk-mono">GET /qorechain/pqc/v1/multisig/{'{address}'}</span> },
+              { label: 'Registry endpoint', value: <span className="lk-mono" style={{ wordBreak: 'break-all' }}>GET /qorechain/pqc/v1/multisig/{VAULT_BECH32}</span> },
+              { label: 'Registry result', value: 'Returns {"found":false,"multisig":null} — this vault is an EVM contract, not a registered native multisig; its members are read from the contract itself (Live vault state above). The endpoint takes the qor1… bech32 address only: the 0x hex address is rejected with "invalid bech32 address".' },
               { label: 'Requests', value: 'Live requests and members are read from the vault — see Live vault state above.' },
             ]} />
             <p className="lk-small" style={{ marginTop: 12 }}>

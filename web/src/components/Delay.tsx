@@ -11,8 +11,9 @@ import { Rise } from './bits';
  *
  * The number is an ILLUSTRATION of the live 10-block delay (getSecret
  * delayBlocks = 10, verified live 29 Nov 2026), shown by scrolling — it is
- * not a live countdown, because no live request is running.
- * The copy says so, twice, so the figure can never be read as a real timer.
+ * not a live countdown — it replays the live 10-block delay by scrolling.
+ * Live requests are read on /app; this section shows the delay, not a
+ * request in progress.
  */
 const TOTAL = 10;
 
@@ -37,7 +38,7 @@ export function Delay() {
           Any one member can veto; a veto ends the request.
         </p>
         <p className="lk-small" style={{ marginTop: 10, color: '#8a8371' }}>
-          Illustration — the live {TOTAL}-block delay, shown by scrolling. No live request is running.
+          Illustration — the live {TOTAL}-block delay, shown by scrolling. Live requests are read on /app.
         </p>
         <div className="lk-delay__num lk-nums" aria-live="polite">{left}</div>
         <p className="lk-mono" style={{ color: '#b8b09c', letterSpacing: 2, fontSize: 13 }}>
