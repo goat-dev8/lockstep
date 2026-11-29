@@ -7,6 +7,12 @@
  *
  * Sizes (asserted, from the libraries' own constants):
  *   public key 2,592 B | secret key 4,896 B | signature 4,627 B | seed 32 B
+ *
+ * Message format (contracts/LockstepVault.sol, B-HIGH-2 — the vault's own
+ * approveMessage/vetoMessage/resealMessage are the source of truth):
+ *   approve: lockstep-approve-v1|9800|<vault 40 hex, no 0x>|<secretId 64 hex>|<requestId decimal>|<requester 40 hex, no 0x>|<expiryBlock decimal>
+ *   requestId is the contract's SEQUENTIAL uint256 id; expiryBlock is a
+ *   BLOCK NUMBER, not a Unix timestamp.
  */
 import { describe, it, expect } from 'vitest';
 import { randomBytes } from 'node:crypto';
@@ -50,10 +56,10 @@ describe('ML-DSA-87 sign / verify', () => {
     const kp = generateMlDsaKeypair();
     const msg = approveMessage({
       vault: '0x1111111111111111111111111111111111111111',
-      secretId: 'demo-1',
-      requestId: `0x${'ab'.repeat(32)}`,
+      secretId: `0x${'ab'.repeat(32)}`,
+      requestId: 0,
       requester: '0x2222222222222222222222222222222222222222',
-      deadline: 1795000000,
+      expiryBlock: 10946500,
     });
     const sig = signMlDsa(kp.secretKey, msg);
     expect(verifyMlDsa(kp.publicKey, msg, sig)).toBe(true); // qoresign verify
@@ -87,17 +93,17 @@ describe('ML-DSA-87 sign / verify', () => {
 describe('message formats (domain separation)', () => {
   const base = {
     vault: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-    secretId: 'demo-1',
-    requestId: `0x${'11'.repeat(32)}`,
+    secretId: `0x${'11'.repeat(32)}`,
+    requestId: 7,
     requester: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
-    deadline: 1795000000,
+    expiryBlock: 10946500,
   };
-  it('approve message has the exact documented format', () => {
+  it('approve message has the exact canonical format (bare hex, decimal id, block expiry)', () => {
     const text = Buffer.from(approveMessage(base)).toString('utf8');
     expect(text).toBe(
-      'lockstep-approve-v1|9800|0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|demo-1|0x' +
+      'lockstep-approve-v1|9800|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|' +
         '11'.repeat(32) +
-        '|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|1795000000',
+        '|7|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|10946500',
     );
   });
 
@@ -111,9 +117,36 @@ describe('message formats (domain separation)', () => {
     expect(a.startsWith('lockstep-approve-v1|')).toBe(true);
     expect(v.startsWith('lockstep-veto-v1|')).toBe(true);
     expect(r.startsWith('lockstep-reseal-v1|')).toBe(true);
+    expect(r).toBe(
+      'lockstep-reseal-v1|9800|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|' +
+        '11'.repeat(32) +
+        '|7|0|' +
+        '22'.repeat(32),
+    );
     // A signature over approve must NOT verify as a veto.
     const kp = generateMlDsaKeypair();
     const sig = signMlDsa(kp.secretKey, approveMessage(base));
     expect(verifyMlDsa(kp.publicKey, vetoMessage(base), sig)).toBe(false);
+  });
+
+  it('hex fields are normalized (0x stripped, uppercased input lowercased)', () => {
+    const text = Buffer.from(
+      approveMessage({
+        vault: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        secretId: `0x${'AB'.repeat(32)}`,
+        requestId: 0,
+        requester: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        expiryBlock: 100,
+      }),
+    ).toString('utf8');
+    expect(text).toContain('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(text).toContain('ab'.repeat(32));
+    expect(text).not.toContain('0x');
+  });
+
+  it('rejects malformed hex fields instead of signing garbage', () => {
+    expect(() => approveMessage({ ...base, secretId: 'demo-1' })).toThrow(/bytes32/);
+    expect(() => approveMessage({ ...base, vault: '0x1234' })).toThrow(/address/);
+    expect(() => resealMessage({ ...base, memberIdx: 0, envelopeHash: 'short' })).toThrow(/bytes32/);
   });
 });

@@ -4,12 +4,19 @@
  * Stored under `<stateDir>/vaults/<secretId>.json` (mode 0600 — it holds
  * sealed envelopes, which are encrypted, plus hashes; no plaintext secret
  * ever lands here). This is the off-chain mirror of the on-chain vault:
- * when the LockstepVault contract is deployed, the same fields are committed
- * on chain (see chain.ts) and this file becomes a cache of chain events.
+ * the same fields are committed on chain (see chain.ts) and this file
+ * becomes a cache of chain events.
  *
- * Request lifecycle: REQUESTED -> APPROVED (k approvals, delay starts)
- *   -> RELEASED (after delay, k reseals collected) | VETOED (terminal).
- * A member cannot approve twice; a veto during DELAY is terminal.
+ * Request lifecycle (local names mirror the contract enum):
+ *   REQUESTED (contract PENDING) -> APPROVED (contract DELAY, k approvals,
+ *   veto window open until releaseBlock) -> RELEASED | VETOED (terminal
+ *   for THIS request only; the secret stays usable, a new request may open).
+ * A member cannot approve twice; a veto is only possible in DELAY.
+ *
+ * requestId is the contract's SEQUENTIAL uint256 id (0, 1, 2, ...),
+ * returned by `request()` — NOT a hash. expiryBlock is a BLOCK NUMBER,
+ * not a Unix timestamp (the old manifest stored a wall-clock `deadline`
+ * the contract never sees).
  */
 import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,9 +36,8 @@ export interface VaultMember {
 export interface ApprovalRecord {
   member: string;
   memberIndex: number;
-  deadline: number;
   signature: string; // base64 ML-DSA-87, 4,627 bytes
-  message: string; // the exact signed text
+  message: string; // the exact signed text (must equal the vault's approveMessage)
   txHash?: string; // set when broadcast on Diana
   calldata?: string; // prepared approve() calldata when not yet broadcast
 }
@@ -50,21 +56,23 @@ export interface ResealRecord {
 export type RequestStatus = 'REQUESTED' | 'APPROVED' | 'RELEASED' | 'VETOED' | 'EXPIRED';
 
 export interface VaultRequest {
-  requestId: string; // keccak256, 0x hex
+  requestId: number; // contract sequential uint256 id (0, 1, 2, ...)
   secretId: string;
   requester: string; // EVM address (lowercase)
   requesterName?: string;
   requesterMlkemPublicKey?: string; // base64, 1,568 bytes — reseal target
   requesterX25519PublicKey?: string; // base64, 32 bytes — reseal target
   reasonHash: string; // keccak256(reason text)
-  deadline: number; // unix seconds; approvals must be signed before this
+  expiryBlock: number; // block number; approvals/veto/reseal/release all revert after it
   delayBlocks: number;
   status: RequestStatus;
   approvals: ApprovalRecord[];
   veto?: { member: string; memberIndex: number; signature: string; message: string; txHash?: string };
   reseals: ResealRecord[];
+  requestTxHash?: string;
   createdAtBlock?: number;
   approvedAtBlock?: number;
+  releaseBlock?: number; // set from the chain (DelayStarted / getRequest)
   releasedAtBlock?: number;
   releaseTxHash?: string;
 }

@@ -1,70 +1,99 @@
 /**
  * Diana (QoreChain testnet EVM, chain 9800) connectivity + LockstepVault ABI.
  *
- * The LockstepVault contract (LOCKSTEP_PLAN.md Phase 1) is NOT deployed yet —
- * `contracts/` is empty and no vault address exists. Until the contract
- * executor deploys it, this module runs in **prepared-calldata mode**:
- * every on-chain action is ABI-encoded exactly as the contract expects,
- * hashed, stored in the vault manifest, and reported as "prepared, not
- * broadcast". Nothing here pretends a prepared call is a real tx.
+ * The ABI below is transcribed from `contracts/LockstepVault.sol` (the
+ * contract is the authority; the CLI must match it byte-for-byte, selector
+ * for selector). Verified against the deployed vault
+ * 0x207b05a55f740b238c649a9aa799b792536d046a (deploy tx
+ * 0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165,
+ * block 10946013): the deployed code is the pre-audit build (commit
+ * ad9143c, 7,950 runtime bytes) while the current source adds only
+ * internal guards (InvalidSecretId / InvalidRequester, id-range
+ * existence check) — NO signature, event or message-format change, so
+ * every selector and message below applies to the deployed vault too.
+ * If the contract executor redeploys the current source, only the vault
+ * address changes; this ABI stays valid.
  *
- * When `vaultAddress` is set AND the caller holds a funded key, `broadcast()`
- * sends the real transaction and returns its hash.
- *
- * Live read-only checks (no funds needed): chain id 9800, block number,
- * and the PQC REST endpoints for KEM / multisig status.
+ * What was WRONG before this fix (every broadcast reverted):
+ * - `createSecret` carried a spurious `uint8 n` parameter.
+ * - `request` was declared to return `bytes32`; the contract returns the
+ *   sequential `uint256 requestId`.
+ * - `approve` / `veto` were declared with FOUR parameters
+ *   `(bytes32 requestId, uint8 memberIdx, uint256 deadline, bytes sig)`;
+ *   the contract takes THREE `(uint256 requestId, uint8 memberIdx, bytes sig)`.
+ * - `release` took `bytes32`; the contract takes `uint256`.
+ * - `resealCommit` took a `bytes32 requestId`; the contract takes `uint256`.
+ * - Events were mis-declared (wrong names/fields: `Requested` vs
+ *   `RequestOpened`, missing `creator`/`ciphertextHash`/`expiryBlock`/
+ *   `approvalCount`/`releaseBlock` fields).
+ * Different selectors => every broadcast reverted on chain.
  */
-import { JsonRpcProvider, Wallet, Interface, keccak256, toUtf8Bytes } from 'ethers';
+import { JsonRpcProvider, Wallet, Interface, Contract, keccak256, toUtf8Bytes } from 'ethers';
+import type { TransactionReceipt } from 'ethers';
 
 export const DIANA_RPC_URL = 'https://evm-testnet.qore.host';
 export const DIANA_API_URL = 'https://api-testnet.qore.host';
 export const DIANA_EXPLORER_TX = 'https://explore.qore.network/tx/';
 
+/** Deployed LockstepVault on Diana (see module docblock for the caveat). */
+export const DEPLOYED_VAULT_ADDRESS = '0x207b05a55f740b238c649a9aa799b792536d046a';
+export const DEPLOYED_VAULT_TX = '0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165';
+export const DEPLOYED_VAULT_BLOCK = 10946013;
+
 /**
- * Expected LockstepVault interface — v2 (Judge B fixes applied).
- *
- * Changes vs the plan's Phase 1 draft:
- * - B-CRIT-1: `createSecret` now takes `members[]` (EVM addresses, lowercase,
- *   same order as `shareCommits[]`) so `approve(memberIdx)` can resolve the
- *   member's key. Requires members.length == shareCommits.length == n,
- *   0 < k <= n <= 16, no zero/duplicate member, fresh secretId.
- * - B-CRIT-2: `resealCommit` now takes a ML-DSA-87 `sig` over
- *   `lockstep-reseal-v1|chainId|vault|secretId|requestId|memberIdx|envelopeHash`,
- *   verified like approve/veto, first-write-wins per memberIdx.
- * - B-HIGH-1: `request` now takes `expiryBlock`; approve/veto must be
- *   refused after it. (The CLI also keeps a wall-clock `deadline` per
- *   request in its local manifest; the chain value is authoritative.)
- * - B-HIGH-3: `release` requires `resealCount >= k` (distinct signed
- *   reseals) before emitting Released.
- *
- * The contract is NOT deployed yet — if the contract executor ships a
- * different signature, this ABI and the encodings in cli.ts must change
- * together. Nothing here has been broadcast.
+ * LockstepVault interface, exactly as in contracts/LockstepVault.sol:
+ * - createSecret(bytes32, address[], uint8 k, uint16 delayBlocks, bytes32[], bytes32)
+ *   — NO `n` parameter; n is members.length.
+ * - request(bytes32, address, bytes32, uint256 expiryBlock) returns uint256.
+ * - approve / veto: (uint256 requestId, uint8 memberIdx, bytes sig).
+ * - resealCommit: (uint256, uint8, bytes32, bytes).
+ * - release: (uint256).
+ * - approveMessage / vetoMessage / resealMessage view builders (B-HIGH-2).
+ * - getSecret / getRequest / hasApproved / hasResealed / nextRequestId views.
  */
 export const VAULT_ABI = [
-  'function createSecret(bytes32 secretId, address[] members, uint8 n, uint8 k, uint256 delayBlocks, bytes32[] shareCommits, bytes32 ciphertextHash)',
-  'function request(bytes32 secretId, address requester, bytes32 reasonHash, uint256 expiryBlock) returns (bytes32 requestId)',
-  'function approve(bytes32 requestId, uint8 memberIdx, uint256 deadline, bytes sig)',
-  'function veto(bytes32 requestId, uint8 memberIdx, uint256 deadline, bytes sig)',
-  'function release(bytes32 requestId)',
-  'function resealCommit(bytes32 requestId, uint8 memberIdx, bytes32 envelopeHash, bytes sig)',
-  'event SecretCreated(bytes32 indexed secretId, uint8 n, uint8 k, uint256 delayBlocks)',
-  'event Requested(bytes32 indexed requestId, bytes32 indexed secretId, address requester)',
-  'event Approved(bytes32 indexed requestId, uint8 indexed memberIdx)',
-  'event Vetoed(bytes32 indexed requestId, uint8 indexed memberIdx)',
-  'event Released(bytes32 indexed requestId, address requester)',
-  'event ResealCommitted(bytes32 indexed requestId, uint8 indexed memberIdx, bytes32 envelopeHash)',
+  'function createSecret(bytes32 secretId, address[] members, uint8 k, uint16 delayBlocks, bytes32[] shareCommits, bytes32 ciphertextHash)',
+  'function request(bytes32 secretId, address requester, bytes32 reasonHash, uint256 expiryBlock) returns (uint256 requestId)',
+  'function approve(uint256 requestId, uint8 memberIdx, bytes sig)',
+  'function veto(uint256 requestId, uint8 memberIdx, bytes sig)',
+  'function resealCommit(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash, bytes sig)',
+  'function release(uint256 requestId)',
+  'function approveMessage(uint256 requestId) view returns (bytes)',
+  'function vetoMessage(uint256 requestId) view returns (bytes)',
+  'function resealMessage(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash) view returns (bytes)',
+  'function getSecret(bytes32 secretId) view returns (address[] members, uint8 k, uint16 delayBlocks, bytes32[] shareCommits, bytes32 ciphertextHash)',
+  'function getRequest(uint256 requestId) view returns (bytes32 secretId, address requester, uint256 expiryBlock, uint256 approvalCount, uint256 resealCount, uint256 releaseBlock, uint8 status)',
+  'function hasApproved(uint256 requestId, uint8 memberIdx) view returns (bool)',
+  'function hasResealed(uint256 requestId, uint8 memberIdx) view returns (bool)',
+  'function nextRequestId() view returns (uint256)',
+  'event SecretCreated(bytes32 indexed secretId, address indexed creator, uint8 k, uint8 n, uint16 delayBlocks, bytes32 ciphertextHash)',
+  'event RequestOpened(uint256 indexed requestId, bytes32 indexed secretId, address indexed requester, uint256 expiryBlock)',
+  'event Approved(uint256 indexed requestId, uint8 indexed memberIdx, uint256 approvalCount)',
+  'event DelayStarted(uint256 indexed requestId, uint256 releaseBlock)',
+  'event Vetoed(uint256 indexed requestId, uint8 indexed memberIdx)',
+  'event ResealCommitted(uint256 indexed requestId, uint8 indexed memberIdx, bytes32 envelopeHash)',
+  'event Released(uint256 indexed requestId, address indexed requester)',
 ] as const;
 
 export const vaultInterface = new Interface(VAULT_ABI);
 
+/** Request status enum on chain (LockstepVault.RequestStatus). */
+export const REQUEST_STATUS = ['PENDING', 'DELAY', 'RELEASED', 'VETOED'] as const;
+
+export type OnChainRequest = {
+  secretId: string;
+  requester: string;
+  expiryBlock: number;
+  approvalCount: number;
+  resealCount: number;
+  releaseBlock: number;
+  status: number; // 0 PENDING, 1 DELAY, 2 RELEASED, 3 VETOED
+  statusName: (typeof REQUEST_STATUS)[number];
+};
+
 export function secretIdBytes32(secretId: string): string {
   // bytes32 id = keccak256("lockstep-secret-v1|" + secretId), stable and collision-free.
   return keccak256(toUtf8Bytes(`lockstep-secret-v1|${secretId}`));
-}
-
-export function requestIdFor(secretId: string, requester: string, reasonHash: string, nonce: number): string {
-  return keccak256(toUtf8Bytes(`lockstep-request-v1|${secretId}|${requester.toLowerCase()}|${reasonHash}|${nonce}`));
 }
 
 export async function dianaStatus(rpcUrl = DIANA_RPC_URL): Promise<{
@@ -86,8 +115,8 @@ export async function kemStatus(address: string, apiUrl = DIANA_API_URL): Promis
 
 /**
  * Verify a member's published KEM key on chain matches the key in their
- * shared .pub.json (Judge B B-CLI-6: check the recipient's key against the
- * chain before sealing to it). Throws on mismatch / unregistered key.
+ * shared .pub.json (check the recipient's key against the chain before
+ * sealing to it). Throws on mismatch / unregistered key.
  * Opt-in (`owner setup --verify-onchain`): fresh test members have no
  * on-chain registration yet, so the default setup path does not require it.
  */
@@ -107,21 +136,107 @@ export async function verifyMemberKemOnChain(args: {
   }
 }
 
-/** Broadcast a prepared vault call. Returns the real tx hash. */
+// ---- on-chain reads (the vault's view functions are the source of truth) ----
+
+export function vaultContract(rpcUrl: string, vaultAddress: string): Contract {
+  return new Contract(vaultAddress, VAULT_ABI, new JsonRpcProvider(rpcUrl));
+}
+
+export async function nextRequestIdOnChain(rpcUrl: string, vaultAddress: string): Promise<number> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return Number(await c.nextRequestId());
+}
+
+export async function getRequestOnChain(rpcUrl: string, vaultAddress: string, requestId: number): Promise<OnChainRequest> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  const r = await c.getRequest(requestId);
+  const status = Number(r.status);
+  return {
+    secretId: String(r.secretId),
+    requester: String(r.requester),
+    expiryBlock: Number(r.expiryBlock),
+    approvalCount: Number(r.approvalCount),
+    resealCount: Number(r.resealCount),
+    releaseBlock: Number(r.releaseBlock),
+    status,
+    statusName: REQUEST_STATUS[status] ?? 'UNKNOWN',
+  };
+}
+
+/** Fetch the EXACT message bytes the vault will verify (B-HIGH-2). */
+export async function fetchApproveMessage(rpcUrl: string, vaultAddress: string, requestId: number): Promise<Uint8Array> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return new Uint8Array(Buffer.from(String(await c.approveMessage(requestId)).slice(2), 'hex'));
+}
+
+export async function fetchVetoMessage(rpcUrl: string, vaultAddress: string, requestId: number): Promise<Uint8Array> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return new Uint8Array(Buffer.from(String(await c.vetoMessage(requestId)).slice(2), 'hex'));
+}
+
+export async function fetchResealMessage(
+  rpcUrl: string,
+  vaultAddress: string,
+  requestId: number,
+  memberIdx: number,
+  envelopeHash: string,
+): Promise<Uint8Array> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return new Uint8Array(Buffer.from(String(await c.resealMessage(requestId, memberIdx, envelopeHash)).slice(2), 'hex'));
+}
+
+/** Parse the requestId out of a `request` receipt (RequestOpened event). */
+export function requestIdFromReceipt(receipt: { logs: readonly { topics: readonly string[]; data: string }[] }): number | null {
+  for (const log of receipt.logs) {
+    try {
+      const parsed = vaultInterface.parseLog(log as never);
+      if (parsed?.name === 'RequestOpened') return Number(parsed.args[0]);
+    } catch {
+      // Not a vault log — skip.
+    }
+  }
+  return null;
+}
+
+// ---- broadcasts ----
+
+/**
+ * Explicit gas limits (Diana: receipt gasUsed is floored at 50% of the
+ * limit; the plan says set explicit gas, never rely on estimation alone
+ * for the 4,627-byte-signature calls).
+ */
+export const VAULT_GAS_LIMITS = {
+  createSecret: 3_000_000,
+  request: 1_500_000,
+  approve: 1_500_000,
+  veto: 1_500_000,
+  resealCommit: 1_500_000,
+  release: 1_500_000,
+} as const;
+
+/**
+ * Broadcast a vault call. Returns the real tx hash, block and receipt.
+ * THROWS if the receipt status is 0 (reverted) — a reverted tx is never
+ * reported as success.
+ */
 export async function broadcast(
   rpcUrl: string,
   evmPrivateKey: string,
   vaultAddress: string,
   functionName: string,
   args: unknown[],
-): Promise<{ txHash: string; blockNumber: number | null }> {
+): Promise<{ txHash: string; blockNumber: number | null; gasUsed: bigint; receipt: TransactionReceipt }> {
   const provider = new JsonRpcProvider(rpcUrl);
   const wallet = new Wallet(evmPrivateKey, provider);
-  const contract = vaultAddress; // low-level call: no ABI binding needed beyond calldata
   const data = vaultInterface.encodeFunctionData(functionName as never, args as never);
-  const tx = await wallet.sendTransaction({ to: contract, data });
+  const gasLimit = (VAULT_GAS_LIMITS as Record<string, number>)[functionName] ?? 1_500_000;
+  const tx = await wallet.sendTransaction({ to: vaultAddress, data, gasLimit });
   const receipt = await tx.wait();
-  return { txHash: tx.hash, blockNumber: receipt?.blockNumber ?? null };
+  if (!receipt) throw new Error(`no receipt for tx ${tx.hash}`);
+  if (receipt.status === 0) {
+    throw new Error(`tx ${tx.hash} REVERTED on chain (block ${receipt.blockNumber}) — ${functionName} did not execute`);
+  }
+  return { txHash: tx.hash, blockNumber: receipt.blockNumber, gasUsed: receipt.gasUsed, receipt };
 }
 
 /** Encode a vault call without broadcasting (prepared-calldata mode). */
