@@ -1,14 +1,17 @@
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Count, Rise, Tag } from '../components/bits';
+import { Count, Rise, Tag, type TagKind } from '../components/bits';
 import { ByteField } from '../components/ByteField';
 import { Lattice } from '../components/Lattice';
 import { Nav } from '../components/Nav';
-import { Story } from '../components/Story';
 import { ExpandingCta, SvgCheck } from '../components/sections';
 import { fetchPqcParams, snapshot, useChainHeight } from '../lib/live';
 import { SIGNATURE_FIXTURE_HEX, SIGNATURE_FIXTURE_SHA256 } from '../data/signatureFixture';
+
+/* Below-fold sections load on demand, not in the first paint. */
+const Story = lazy(() => import('../components/Story').then((m) => ({ default: m.Story })));
+const Mechanism = lazy(() => import('../components/Mechanism').then((m) => ({ default: m.Mechanism })));
 
 const BYTES = new Uint8Array(SIGNATURE_FIXTURE_HEX.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
 const EXPLORER = 'https://explore.qore.network';
@@ -38,7 +41,7 @@ function DevicePreview({ step }: { step: number }) {
         {s.rows.map(([k, v]) => (
           <div className="lk-device__row" key={k}><span style={{ color: '#b8b09c' }}>{k}</span><span className="lk-nums">{v}</span></div>
         ))}
-        <div className="lk-device__bar"><i style={{ width: `${[0, 8, 66, 100][step]}%` }} /></div>
+        <div className="lk-device__bar"><i style={{ transform: `scaleX(${[0, 0.08, 0.66, 1][step]})` }} /></div>
         <p className="lk-small lk-muted" style={{ marginTop: 16, color: '#8a8371' }}>
           Step {step + 1} of 4 — the 30-second demo beat. Approvals, delay and release are read from chain events once the vault is deployed.
         </p>
@@ -50,15 +53,15 @@ function DevicePreview({ step }: { step: number }) {
 function Shatter() {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.85', 'end 0.45'] });
-  const g1x = useTransform(scrollYProgress, [0, 1], [0, -46]);
-  const g1y = useTransform(scrollYProgress, [0, 1], [0, -34]);
-  const g1r = useTransform(scrollYProgress, [0, 1], [0, -24]);
-  const g2x = useTransform(scrollYProgress, [0, 1], [0, 52]);
-  const g2y = useTransform(scrollYProgress, [0, 1], [0, 26]);
-  const g2r = useTransform(scrollYProgress, [0, 1], [0, 18]);
-  const g3x = useTransform(scrollYProgress, [0, 1], [0, -30]);
-  const g3y = useTransform(scrollYProgress, [0, 1], [0, 44]);
-  const g3r = useTransform(scrollYProgress, [0, 1], [0, 32]);
+  const g1x = useTransform(scrollYProgress, [0, 1], [0, -40]);
+  const g1y = useTransform(scrollYProgress, [0, 1], [0, -38]);
+  const g1r = useTransform(scrollYProgress, [0, 1], [0, -10]);
+  const g2x = useTransform(scrollYProgress, [0, 1], [0, 48]);
+  const g2y = useTransform(scrollYProgress, [0, 1], [0, 30]);
+  const g2r = useTransform(scrollYProgress, [0, 1], [0, 8]);
+  const g3x = useTransform(scrollYProgress, [0, 1], [0, -24]);
+  const g3y = useTransform(scrollYProgress, [0, 1], [0, 64]);
+  const g3r = useTransform(scrollYProgress, [0, 1], [0, 12]);
   const fade = useTransform(scrollYProgress, [0.55, 1], [1, 0.15]);
   const key = '7f3a9c1e5b2846d0a913f8c2e7b5a4d1c9e0f3a6b8d2e5c7a1f4b9d3e6c8a0b5f2e7d1c4a9b6e3f8a2d5c7';
   const chunks = [key.slice(0, 28), key.slice(28, 56), key.slice(56)];
@@ -112,32 +115,33 @@ function DarkStage({ block, source }: { block: number; source: 'live' | 'snapsho
   const [params, setParams] = useState<Record<string, unknown> | null>(null);
   useEffect(() => { fetchPqcParams().then(setParams); }, []);
   const p = params ?? snapshot.pqcParams;
+  const stageRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: stageRef, offset: ['start 0.7', 'end 0.6'] });
+  const [active, setActive] = useState(0);
+  useMotionValueEvent(scrollYProgress, 'change', (v) => setActive(Math.min(4, Math.floor(v * 5))));
   return (
-    <section className="lk-stage" data-dark id="stage">
+    <section className="lk-stage" data-dark id="stage" ref={stageRef}>
       <div className="lk-wrap">
         <Rise as="h2" className="lk-display lk-h2" text="The chain is the witness." />
         <p className="lk-lead" style={{ marginTop: 14 }}>
           Every approval, veto, re-seal and release is an event with a block height. Nothing is deleted, and nothing is typed into this page.
         </p>
-        <div className="lk-stage__grid">
-          <div className="lk-flow">
-            {[
-              ['Seal', 'Owner seals three shares, one per member. Hashes only on chain.'],
-              ['Request', 'A member opens req-01 with a reason hash.'],
-              ['Approve', 'Two members sign the approval message with ML-DSA-87 keys.'],
-              ['Delay', '100 blocks. Any member can veto; a veto ends the request.'],
-              ['Release', 'Members re-seal shares to the requester. The secret opens, once.'],
-            ].map(([h, body], i) => (
-              <div className="lk-flow__node" key={h}>
-                <span className="lk-flow__dot" />
-                <div>
-                  <h3>{i + 1}. {h}</h3>
-                  <p>{body}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="lk-term" role="log" aria-label="Live chain read">
+        <div className="lk-stage__steps">
+          {[
+            ['Seal', 'Owner seals three shares, one per member. Hashes only on chain.'],
+            ['Request', 'A member opens req-01 with a reason hash.'],
+            ['Approve', 'Two members sign the approval message with ML-DSA-87 keys.'],
+            ['Delay', '100 blocks. Any member can veto; a veto ends the request.'],
+            ['Release', 'Members re-seal shares to the requester. The secret opens, once.'],
+          ].map(([h, body], i) => (
+            <div className={`lk-stage__step ${i === active ? 'is-active' : ''}`} key={h}>
+              <span className="lk-stage__n">0{i + 1}</span>
+              <h3>{h}</h3>
+              <p>{body}</p>
+            </div>
+          ))}
+        </div>
+        <div className="lk-term" role="log" aria-label="Live chain read" style={{ marginTop: 36 }}>
             <div><span className="dim">$ curl -s -X POST https://evm-testnet.qore.host \</span></div>
             <div><span className="dim">  -d '{`{"method":"eth_blockNumber"}`}'</span></div>
             <div><span className="ok">{`{"jsonrpc":"2.0","result":"0x${block.toString(16)}"}`}</span> <span className="brass">← block {block.toLocaleString('en-US')}</span></div>
@@ -151,7 +155,6 @@ function DarkStage({ block, source }: { block: number; source: 'live' | 'snapsho
               <span className="dim" style={{ marginLeft: 8 }}>block height updates every 15s</span>
             </div>
           </div>
-        </div>
       </div>
     </section>
   );
@@ -224,46 +227,20 @@ export default function Landing() {
               <span>4,627 fixture bytes in the shape of a lock <Tag kind="RECORDED" title="Deterministic test-vector bytes in the repo (src/data/signatureFixture.ts). Not a live signature." /></span>
               <span className="lk-mono">sha256 {SIGNATURE_FIXTURE_SHA256.slice(0, 12)}…</span>
             </div>
+            <div className="lk-stepbeat" aria-hidden><i /><i /><i /><span>M1 · M2 · M3 — in step</span></div>
           </div>
         </div>
       </section>
 
-      {/* 2 — Big-number strip */}
-      <section className="lk-strip">
-        <div className="lk-strip__grid">
-          <div className="lk-strip__cell">
-            <div className="lk-strip__num lk-nums"><Count to={chain.block} /></div>
-            <div className="lk-strip__label">Diana block height, right now</div>
-            <div className="lk-strip__tag"><Tag kind={chain.source === 'live' ? 'LIVE' : 'SNAPSHOT'} title={chain.source === 'live' ? 'Read from evm-testnet.qore.host on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} /></div>
-          </div>
-          <div className="lk-strip__cell">
-            <div className="lk-strip__num lk-nums"><Count to={4627} /></div>
-            <div className="lk-strip__label">bytes in one ML-DSA-87 signature</div>
-            <div className="lk-strip__tag"><Tag kind="RECORDED" title="Source-read from QoreChain docs and core source; to be confirmed live in probes" /></div>
-          </div>
-          <div className="lk-strip__cell">
-            <div className="lk-strip__num lk-nums"><Count to={2592} /></div>
-            <div className="lk-strip__label">bytes in one ML-DSA-87 public key</div>
-            <div className="lk-strip__tag"><Tag kind="RECORDED" title="Source-read from QoreChain docs and core source; to be confirmed live in probes" /></div>
-          </div>
-          <div className="lk-strip__cell">
-            <div className="lk-strip__num lk-nums"><Count to={16} /></div>
-            <div className="lk-strip__label">maximum members in one set</div>
-            <div className="lk-strip__tag"><Tag kind="RECORDED" title="Source-read from QoreChain core source (multisig.go); to be confirmed live in probes" /></div>
-          </div>
-          <div className="lk-strip__cell">
-            <div className="lk-strip__num lk-nums"><Count to={2000} /></div>
-            <div className="lk-strip__label">gas per PQ signature check (flat)</div>
-            <div className="lk-strip__tag"><Tag kind="RECORDED" title="Source-read from QoreChain docs; to be confirmed live in probes" /></div>
-          </div>
-        </div>
-        <p className="lk-small lk-muted lk-wrap" style={{ padding: '14px 0 18px' }}>
-          Recorded figures are read from QoreChain docs and core source, not measured live yet. No Lockstep contract is deployed — no approval, veto or release tx hashes exist, and none are claimed here.
-        </p>
-      </section>
+      {/* 2 — k-of-n steps first: the mechanism, drawn in one line */}
+      <Suspense fallback={<div style={{ minHeight: 480 }} aria-hidden />}>
+        <Mechanism />
+      </Suspense>
 
       {/* 3 — Pinned scroll story */}
-      <Story steps={STORY_STEPS} preview={(step) => <DevicePreview step={step} />} />
+      <Suspense fallback={<div style={{ minHeight: '100vh' }} aria-hidden />}>
+        <Story steps={STORY_STEPS} preview={(step) => <DevicePreview step={step} />} />
+      </Suspense>
 
       {/* 4 — Threat shatter */}
       <Shatter />
@@ -281,13 +258,17 @@ export default function Landing() {
         </div>
         <div className="lk-marquee">
           <div className="lk-marquee__track">
-            {[...PROOF_CHIPS, ...PROOF_CHIPS].map((c, i) =>
+            {PROOF_CHIPS.map((c, i) =>
               c.href ? (
                 <a key={i} className="lk-chip" href={c.href} target="_blank" rel="noreferrer"><b>{c.label}</b> ↗</a>
               ) : (
                 <span key={i} className="lk-chip">{c.label}</span>
               ),
             )}
+            {/* Second copy exists only to loop the marquee: plain spans, never links. */}
+            {PROOF_CHIPS.map((c, i) => (
+              <span key={`dup-${i}`} className="lk-chip" aria-hidden="true">{c.label}</span>
+            ))}
           </div>
         </div>
         <div className="lk-wrap" style={{ marginTop: 28 }}>
@@ -298,30 +279,56 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 7 — Checklist + receipt */}
+      {/* 7 — Figures ledger: the same five figures as rows, not a strip */}
+      <section className="lk-ledger" id="figures">
+        <div className="lk-wrap">
+          <Rise as="h2" className="lk-display lk-h2" text="The figures that bound the vault." />
+          <p className="lk-lead" style={{ marginTop: 14 }}>
+            Five numbers, each with its source. The live one updates every 15 seconds; the rest are read from the docs and core source.
+          </p>
+          <div style={{ marginTop: 32 }}>
+            {[
+              { to: chain.block, label: 'Diana block height, right now', kind: (chain.source === 'live' ? 'LIVE' : 'SNAPSHOT') as TagKind, title: chain.source === 'live' ? 'Read from evm-testnet.qore.host on this visit' : `Recorded snapshot from ${snapshot.capturedAt}` },
+              { to: 4627, label: 'bytes in one ML-DSA-87 signature', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs and core source; to be confirmed live in probes' },
+              { to: 2592, label: 'bytes in one ML-DSA-87 public key', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs and core source; to be confirmed live in probes' },
+              { to: 16, label: 'maximum members in one set', kind: 'RECORDED' as const, title: 'Source-read from QoreChain core source (multisig.go); to be confirmed live in probes' },
+              { to: 2000, label: 'gas per PQ signature check (flat)', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs; to be confirmed live in probes' },
+            ].map((f) => (
+              <div className="lk-ledger__row" key={f.label}>
+                <div className="lk-ledger__num lk-nums"><Count to={f.to} /></div>
+                <div className="lk-ledger__label">{f.label}</div>
+                <div><Tag kind={f.kind} title={f.title} /></div>
+              </div>
+            ))}
+          </div>
+          <p className="lk-small lk-muted" style={{ marginTop: 18 }}>
+            Recorded figures are read from QoreChain docs and core source, not measured live yet. No Lockstep contract is deployed — no approval, veto or release tx hashes exist, and none are claimed here.
+          </p>
+        </div>
+      </section>
+
+      {/* 8 — Checklist cards + paper receipt */}
       <section className="lk-check" id="verify">
-        <div className="lk-wrap lk-check__grid">
-          <div>
+        <div className="lk-wrap">
+          <div className="lk-check__head">
             <Rise as="h2" className="lk-display lk-h2" text="Verify it yourself." />
             <p className="lk-lead" style={{ marginTop: 14 }}>Four checks that run right now, against the live testnet and the committed files. No account, no keys.</p>
-            <div style={{ marginTop: 20 }}>
-              {CHECKS.map(([h, p], i) => (
-                <motion.div
-                  key={h}
-                  className="lk-checkrow"
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.5 }}
-                  transition={{ duration: 0.5, delay: i * 0.08 }}
-                >
-                  <SvgCheck on />
-                  <div>
-                    <h3 style={{ fontSize: '1.05rem' }}>{h}</h3>
-                    <p className="lk-small lk-muted">{p}</p>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
+          </div>
+          <div className="lk-check__cards">
+            {CHECKS.map(([h, p], i) => (
+              <motion.div
+                key={h}
+                className="lk-checkcard"
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.5 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 19, delay: i * 0.09 }}
+              >
+                <SvgCheck on />
+                <h3>{h}</h3>
+                <p className="lk-small lk-muted">{p}</p>
+              </motion.div>
+            ))}
           </div>
           <div className="lk-receipt" role="log" aria-label="Verification receipt">
             <div><span className="dim">$ curl -s -X POST https://evm-testnet.qore.host -d '{`{"method":"eth_blockNumber"}`}'</span></div>
@@ -337,10 +344,11 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 8 — Spec matrix */}
+      {/* 9 — Spec matrix */}
       <section className="lk-spec">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="The bounds, in one table." />
+          <div style={{ overflowX: 'auto' }}>
           <table className="lk-table">
             <thead><tr><th>Guarantee</th><th>Value</th><th>Source</th></tr></thead>
             <tbody>
@@ -354,11 +362,12 @@ export default function Landing() {
               <tr><td>Audit</td><td>Every approval, veto, re-seal and release is an on-chain event</td><td><Tag kind="RECORDED" /></td></tr>
             </tbody>
           </table>
+          </div>
           <p className="lk-small lk-muted" style={{ marginTop: 14 }}>Recorded rows are source-read from QoreChain docs and core source and still to be confirmed live. They are design bounds, not measured results.</p>
         </div>
       </section>
 
-      {/* 9 — FAQ */}
+      {/* 10 — FAQ */}
       <section className="lk-faq" id="faq">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="Asked before you ask." />
@@ -375,7 +384,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 10 — Expanding CTA + footer */}
+      {/* 11 — Quorum lock + footer */}
       <ExpandingCta />
       <footer className="lk-footer">
         <div className="lk-wrap lk-footer__grid">

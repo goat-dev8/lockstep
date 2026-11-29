@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const LINKS: readonly [string, string][] = [
@@ -24,11 +24,29 @@ export function LockMark({ size = 30 }: { size?: number }) {
 export function Nav() {
   const { scrollY } = useScroll();
   const [pill, setPill] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
-  useMotionValueEvent(scrollY, 'change', (y) => setPill(y > 40));
+  const lastY = useRef(0);
+  const upAccum = useRef(0);
+  useMotionValueEvent(scrollY, 'change', (y) => {
+    setPill(y > 40);
+    /* Hide the pill while scrolling down so it never covers content; it
+       comes back only after a real upward scroll (30px+ accumulated).
+       Hiding is positional (any downward move past 400px), so no amount
+       of smooth-scroll settle jitter can ever flip it back on. */
+    const dy = y - lastY.current;
+    lastY.current = y;
+    if (dy > 0) {
+      upAccum.current = 0;
+      if (y > 400) setHidden(true);
+    } else if (dy < 0) {
+      upAccum.current += -dy;
+      if (upAccum.current > 30) setHidden(false);
+    }
+  });
   return (
     <>
-      <motion.header className={`lk-nav ${pill ? 'is-pill' : ''}`} layout transition={{ type: 'spring', stiffness: 300, damping: 34 }}>
+      <motion.header className={`lk-nav ${pill ? 'is-pill' : ''} ${hidden ? 'is-hidden' : ''}`}>
         <Link to="/" className="lk-nav__brand"><LockMark />Lockstep</Link>
         <nav className="lk-nav__links" aria-label="Sections">
           {LINKS.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
@@ -42,10 +60,10 @@ export function Nav() {
       <AnimatePresence>
         {open && (
           <motion.div className="lk-sheet"
-            initial={{ clipPath: 'circle(0% at 92% 4%)' }}
-            animate={{ clipPath: 'circle(150% at 92% 4%)' }}
-            exit={{ clipPath: 'circle(0% at 92% 4%)' }}
-            transition={{ duration: 0.55, ease: [0.65, 0, 0.35, 1] }}>
+            initial={{ opacity: 0, y: -24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -24 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
             <button className="lk-sheet__close" onClick={() => setOpen(false)}>Close</button>
             {LINKS.map(([label, href], i) => (
               <motion.a key={href} href={href} onClick={() => setOpen(false)}
