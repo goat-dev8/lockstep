@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Tag } from '../components/bits';
+import { FactRows, Tag } from '../components/bits';
 import { Nav } from '../components/Nav';
 import { B4Panels } from '../components/B4Panels';
 import { fetchPqcParams, snapshot, useChainHeight, QUORUM, VAULT } from '../lib/live';
@@ -278,17 +278,22 @@ export default function AppPage() {
           </div>
 
           <div className="lk-notice" role="status">
-            <b>Sandbox — not real.</b> The demo secret below is a sandbox credential created for this demo, not a real production credential. LockstepVault is deployed at <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address.slice(0, 10)}…</a> (block {VAULT.deployBlock.toLocaleString('en-US')}, verified by eth_getCode) — and live requests now exist on it: see <b>Live vault state</b> below, read from the contract with eth_call (<Tag kind="LIVE" title="nextRequestId, getRequest and getSecret, read from evm-testnet.qore.host on this visit" />). The staged walkthrough further down stays <Tag kind="ILLUSTRATION" title="Walkthrough data. It is not the live secret: its delay is 100 blocks while the live secret's delay is 10." /> — only the chain height, the live vault panel and the membership panel are chain data.
+            <b>Sandbox — not real.</b> The demo secret is a sandbox credential, not a production one.
+            <FactRows label="Sandbox notice" rows={[
+              { label: 'Vault', value: (<span><a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address.slice(0, 10)}…</a>{' · '}block {VAULT.deployBlock.toLocaleString('en-US')}</span>), status: <Tag kind="LIVE" title="Deployed, verified by eth_getCode; live requests exist on it — see Live vault state below" /> },
+              { label: 'Live data', value: 'Chain height, live vault state and membership — read on this visit.', status: <Tag kind="LIVE" title="nextRequestId, getRequest and getSecret, read from evm-testnet.qore.host on this visit" /> },
+              { label: 'Walkthrough', value: 'Staged demo below. Its delay is 100 blocks; the live secret’s delay is 10.', status: <Tag kind="ILLUSTRATION" title="Walkthrough data. It is not the live secret." /> },
+            ]} />
           </div>
 
           {/* Judge fast path — one minute, read-only */}
           <section className="lk-panel" aria-label="One-minute check">
             <h2>Check it in one minute</h2>
-            <p className="lk-small lk-muted" style={{ marginTop: 6 }}>Read-only — nothing here signs or sends. Approvals are signed with your ML-DSA-87 key in the CLI / QoreX.</p>
+            <p className="lk-panel__lead">Read-only — nothing here signs or sends.</p>
             <ol style={{ marginTop: 12, paddingLeft: 22, display: 'grid', gap: 8 }}>
-              <li><b>1 · Connect QoreX</b> — <a href="#wallet" style={{ color: 'var(--lk-brass-deep)' }}>Connect wallet</a> below. One approval per site; only your public address is revealed.</li>
-              <li><b>2 · See the live vault state</b> — <a href="#live-vault" style={{ color: 'var(--lk-brass-deep)' }}>Live vault state</a>: every request on chain, its status, approvals and expiry, read with eth_call.</li>
-              <li><b>3 · Check my membership</b> — <a href="#my-membership" style={{ color: 'var(--lk-brass-deep)' }}>My membership</a>: whether this address is a vault member, its member index, and which pending requests it has already approved on chain.</li>
+              <li><b>1 · Connect QoreX</b> — <a href="#wallet" style={{ color: 'var(--lk-brass-deep)' }}>Connect wallet</a> below.</li>
+              <li><b>2 · See the live vault state</b> — <a href="#live-vault" style={{ color: 'var(--lk-brass-deep)' }}>Live vault state</a>: every request on chain.</li>
+              <li><b>3 · Check my membership</b> — <a href="#my-membership" style={{ color: 'var(--lk-brass-deep)' }}>My membership</a>: member index and approvals.</li>
             </ol>
           </section>
 
@@ -307,29 +312,30 @@ export default function AppPage() {
             <div className="lk-card">
               <div className="lk-card__label">Signature algorithm</div>
               <div className="lk-card__value" style={{ fontSize: '1.4rem' }}>{ALGO_NAME[String(p.default_signature_algo_name)] ?? String(p.default_signature_algo_name)}</div>
-              <div className="lk-small lk-muted">chain parameter name: {String(p.default_signature_algo_name)}</div>
+              <div className="lk-small lk-muted">chain name: {String(p.default_signature_algo_name)}</div>
               <Tag kind={paramsSource === 'live' ? 'LIVE' : 'SNAPSHOT'} title={paramsSource === 'live' ? 'Read from /qorechain/pqc/v1/params on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} />
             </div>
             <div className="lk-card">
               <div className="lk-card__label">Hybrid signature mode</div>
               <div className="lk-card__value" style={{ fontSize: '1.4rem' }}>{String(p.hybrid_signature_mode_name) === 'required' ? 'Required' : String(p.hybrid_signature_mode_name)}</div>
-              <div className="lk-small lk-muted">Hybrid signatures are mandatory — classical-only is not accepted (no classical fallback).</div>
+              <div className="lk-small lk-muted">Classical-only is not accepted.</div>
               <Tag kind={paramsSource === 'live' ? 'LIVE' : 'SNAPSHOT'} title={paramsSource === 'live' ? 'Read from /qorechain/pqc/v1/params on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} />
             </div>
           </div>
 
           {/* Wallet — QoreX via EIP-6963 / window.qorex, generic window.ethereum fallback. READ-ONLY. */}
           <section className="lk-panel" id="wallet" aria-label="Connect wallet">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+            <div className="lk-panel__head">
               <h2>Connect wallet</h2>
               {address ? <Tag kind="LIVE" title="Address and chain read from the connected wallet on this visit; key status read live from the PQC precompile." /> : <Tag kind="ILLUSTRATION" title="No wallet is connected yet, so nothing here is chain data." />}
             </div>
-            <p className="lk-small" style={{ marginTop: 6 }}>
-              <b>Read-only — approvals are signed with your ML-DSA-87 key in the CLI / QoreX.</b> This panel never asks for a signature and never sends a transaction. The member-card panel below can ask QoreX to sign a card or an approval — signing moves no funds, and a relayer broadcasts the signature; nothing goes on chain until then.
-            </p>
-            <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
-              QoreX is detected by EIP-6963 (<span className="lk-mono">rdns network.qore.qorex</span>) or <span className="lk-mono">window.qorex.evm</span>. QoreX never sets <span className="lk-mono">window.ethereum</span>, so this page never assumes it — any other injected wallet is only a generic fallback. Connecting reveals only the public address. No wallet yet? <a href={QOREX_CHROME_DOWNLOAD_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Get QoreX (Chrome Web Store) ↗</a>
-            </p>
+            <p className="lk-panel__lead"><b>Read-only — approvals are signed with your ML-DSA-87 key in the CLI / QoreX.</b></p>
+            <FactRows label="Wallet facts" rows={[
+              { label: 'Signing', value: 'This panel never asks for a signature and never sends a transaction.' },
+              { label: 'Detection', value: (<span>QoreX via EIP-6963 (<span className="lk-mono">rdns network.qore.qorex</span>) or <span className="lk-mono">window.qorex.evm</span>. Any other injected wallet is a generic fallback.</span>) },
+              { label: 'Privacy', value: 'Connecting reveals only your public address.' },
+              { label: 'No wallet yet?', value: <a href={QOREX_CHROME_DOWNLOAD_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Get QoreX (Chrome Web Store) ↗</a> },
+            ]} />
 
             {!address && (
               <div style={{ marginTop: 14 }}>
@@ -360,10 +366,10 @@ export default function AppPage() {
                 </button>
                 {walletError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{walletError}</p>}
                 {nativeLane.present && (
-                  <p className="lk-small lk-muted" style={{ marginTop: 10 }}>
-                    QoreX native lane detected. Capabilities: {nativeLane.capabilities.length > 0 ? nativeLane.capabilities.join(', ') : 'none declared by this build'}.
-                    {' '}ML-DSA signing from the native lane (signArbitrary) is live — probe A passed on 29 Nov 2026 with a 4,627-byte ML-DSA-87 signature verified on chain{ nativeLane.signArbitrarySupported ? ' (advertised by this build)' : ' (not advertised by this build, but the call is attempted anyway)'}.
-                  </p>
+                  <FactRows label="Native lane" rows={[
+                    { label: 'Native lane', value: `Capabilities: ${nativeLane.capabilities.length > 0 ? nativeLane.capabilities.join(', ') : 'none declared by this build'}.`, status: <Tag kind="LIVE" title="signArbitrary live — probe A passed 29 Nov 2026 with a 4,627-byte ML-DSA-87 signature verified on chain" /> },
+                    { label: 'signArbitrary', value: nativeLane.signArbitrarySupported ? 'Advertised by this build.' : 'Not advertised by this build — the call is attempted anyway.' },
+                  ]} />
                 )}
               </div>
             )}
@@ -393,7 +399,13 @@ export default function AppPage() {
                 {!onDiana && walletChainId !== null && (
                   <div className="lk-notice" style={{ marginTop: 14 }} role="alert">
                     {connectedWallet?.isQorex || selectedWallet?.isQorex ? (
-                      <span><b>QoreX is on the wrong network.</b> This site cannot switch QoreX&apos;s network for you — switch it in QoreX itself, then reconnect. {QOREX_TESTNET_STEPS.extension} {QOREX_TESTNET_STEPS.app}</span>
+                      <>
+                        <b>QoreX is on the wrong network.</b> This site cannot switch it for you — switch it in QoreX, then reconnect.
+                        <FactRows label="Switch to Diana" rows={[
+                          { label: 'Extension', value: QOREX_TESTNET_STEPS.extension },
+                          { label: 'App', value: QOREX_TESTNET_STEPS.app },
+                        ]} />
+                      </>
                     ) : (
                       <span><b>Wrong network.</b> This vault lives on Diana (9800).{' '}
                         <button type="button" className="lk-btn lk-btn--primary lk-btn--sm" onClick={doSwitchToDiana} disabled={switching} style={{ marginLeft: 8 }}>
@@ -411,19 +423,14 @@ export default function AppPage() {
                   {pqcError && <p role="alert" className="lk-small" style={{ color: 'var(--lk-red)' }}>Could not read the key status live: {pqcError} This is a read failure, not proof the address is unregistered — try reconnecting.</p>}
                   {pqc && !pqcLoading && (
                     <div>
-                      <p style={{ marginTop: 6 }}>
-                        <b>{pqc.eligible ? 'Eligible to approve ✓' : 'Not eligible to approve'}</b>
-                        {' — '}
-                        {pqc.registered
-                          ? `registered ML-DSA-87 key (${pqc.algorithmName}), ${pqc.pubkeyBytes.toLocaleString('en-US')} pubkey bytes, possession ${pqc.possessionProven ? 'proven' : 'NOT proven'}`
-                          : 'no post-quantum key registered for this address on Diana yet'}
-                        {' '}<Tag kind="LIVE" title="pqcKeyStatus(address) via eth_call to 0x0000000000000000000000000000000000000a02, read on this visit" />
-                      </p>
-                      <p className="lk-small lk-muted" style={{ wordBreak: 'break-all' }}>
-                        registered: {String(pqc.registered)} · algorithmId: {pqc.algorithmId} ({pqc.algorithmName}) · pubkey: {pqc.pubkeyHex === '0x' ? '0x (none)' : `${pqc.pubkeyHex.slice(0, 34)}… (${pqc.pubkeyBytes.toLocaleString('en-US')} bytes)`} · possessionProven: {String(pqc.possessionProven)}
-                      </p>
+                      <FactRows label="Post-quantum key status" rows={[
+                        { label: 'Eligibility', value: pqc.eligible ? 'Eligible to approve ✓' : 'Not eligible to approve', status: <Tag kind="LIVE" title="pqcKeyStatus(address) via eth_call to 0x0000000000000000000000000000000000000a02, read on this visit" /> },
+                        { label: 'Key', value: pqc.registered ? `Registered ML-DSA-87 key (${pqc.algorithmName}) · ${pqc.pubkeyBytes.toLocaleString('en-US')} pubkey bytes` : 'No post-quantum key registered for this address on Diana yet' },
+                        { label: 'Possession', value: pqc.registered ? (pqc.possessionProven ? 'Proven' : 'NOT proven') : '—' },
+                        { label: 'Details', value: (<span className="lk-mono" style={{ wordBreak: 'break-all' }}>registered: {String(pqc.registered)} · algorithmId: {pqc.algorithmId} ({pqc.algorithmName}) · pubkey: {pqc.pubkeyHex === '0x' ? '0x (none)' : `${pqc.pubkeyHex.slice(0, 34)}… (${pqc.pubkeyBytes.toLocaleString('en-US')} bytes)`} · possessionProven: {String(pqc.possessionProven)}</span>) },
+                      ]} />
                       {!pqc.eligible && (
-                        <p className="lk-small lk-muted">On-chain approval needs a registered ML-DSA-87 key (algorithmId 1, 2,592-byte pubkey, possession proven). Registering a key is done from QoreX itself, not from this site. Once this address is eligible, approve below with QoreX — or sign with the member&apos;s ML-DSA-87 key in the CLI.</p>
+                        <p className="lk-small lk-muted">On-chain approval needs a registered ML-DSA-87 key with possession proven. Register it in QoreX — not on this site.</p>
                       )}
                     </div>
                   )}
@@ -432,14 +439,14 @@ export default function AppPage() {
                 <button type="button" className="lk-btn lk-btn--ghost lk-btn--sm" onClick={doDisconnect} style={{ marginTop: 14 }}>
                   <span>Disconnect</span>
                 </button>
-                <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Disconnecting clears this page&apos;s state. To revoke the site&apos;s access entirely, remove it under Connected sites in the wallet.</p>
+                <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Disconnect clears this page only. Revoke access under Connected sites in the wallet.</p>
               </div>
             )}
           </section>
 
           {/* Live vault state — eth_call, no wallet needed */}
           <section className="lk-panel" id="live-vault" aria-label="Live vault state">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+            <div className="lk-panel__head">
               <h2>Live vault state</h2>
               {vaultLive.data ? <Tag kind="LIVE" title={`nextRequestId, getRequest and getSecret read from ${VAULT.address} on this visit`} /> : <Tag kind="SNAPSHOT" title="Live read pending or failed; the staged walkthrough below is not a substitute." />}
             </div>
@@ -448,14 +455,14 @@ export default function AppPage() {
             )}
             {vaultLive.data ? (
               <div style={{ marginTop: 10 }}>
-                <p style={{ fontSize: '1.05rem' }}>
-                  <b className="lk-nums">{vaultLive.data.requestCount} request{vaultLive.data.requestCount === 1 ? '' : 's'} on chain</b>
-                  {' · '}{vaultLive.data.requests.filter((r) => r.statusName === 'PENDING').length} pending
-                  {' · '}{vaultLive.data.requests.filter((r) => r.statusName === 'DELAY').length} in delay
-                  {' · '}{vaultLive.data.requests.filter((r) => r.statusName === 'RELEASED').length} released
-                  {' · '}{vaultLive.data.requests.filter((r) => r.statusName === 'VETOED').length} vetoed
-                  {' · '}read {new Date(vaultLive.data.fetchedAt).toLocaleTimeString('en-GB')}
-                </p>
+                <FactRows label="Live vault counts" rows={[
+                  { label: 'Requests', value: (<b className="lk-nums">{vaultLive.data.requestCount} request{vaultLive.data.requestCount === 1 ? '' : 's'} on chain</b>), status: <Tag kind="LIVE" title={`nextRequestId, getRequest and getSecret read from ${VAULT.address} on this visit`} /> },
+                  { label: 'Pending', value: <span className="lk-nums">{vaultLive.data.requests.filter((r) => r.statusName === 'PENDING').length}</span> },
+                  { label: 'In delay', value: <span className="lk-nums">{vaultLive.data.requests.filter((r) => r.statusName === 'DELAY').length}</span> },
+                  { label: 'Released', value: <span className="lk-nums">{vaultLive.data.requests.filter((r) => r.statusName === 'RELEASED').length}</span> },
+                  { label: 'Vetoed', value: <span className="lk-nums">{vaultLive.data.requests.filter((r) => r.statusName === 'VETOED').length}</span> },
+                  { label: 'Read at', value: <span className="lk-nums">{new Date(vaultLive.data.fetchedAt).toLocaleTimeString('en-GB')}</span> },
+                ]} />
                 <div className="lk-tablewrap">
                 <table className="lk-table">
                   <thead>
@@ -480,11 +487,12 @@ export default function AppPage() {
                 </table>
                 </div>
                 {Object.entries(vaultLive.data.secrets).map(([id, s]) => (
-                  <p className="lk-small lk-muted" key={id} style={{ marginTop: 12 }}>
-                    Secret <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{id.slice(0, 18)}…</span> — {s.members.length} members, k={s.k}, delay {s.delayBlocks} blocks.
-                    Members: {s.members.map((m) => shortAddress(m)).join(', ')}.
-                    Ciphertext hash: <span className="lk-mono">{s.ciphertextHash.slice(0, 18)}…</span>
-                  </p>
+                  <FactRows key={id} label={`Secret ${id.slice(0, 10)}`} rows={[
+                    { label: 'Secret', value: <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{id.slice(0, 18)}…</span> },
+                    { label: 'Members', value: `${s.members.length} members · k=${s.k} · delay ${s.delayBlocks} blocks` },
+                    { label: 'Member list', value: s.members.map((m) => shortAddress(m)).join(', ') },
+                    { label: 'Ciphertext hash', value: <span className="lk-mono">{s.ciphertextHash.slice(0, 18)}…</span> },
+                  ]} />
                 ))}
               </div>
             ) : (
@@ -494,14 +502,11 @@ export default function AppPage() {
 
           {/* My membership — live reads only: member index + hasApproved */}
           <section className="lk-panel" id="my-membership" aria-label="My membership">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+            <div className="lk-panel__head">
               <h2>My membership</h2>
               {address && membership ? <Tag kind="LIVE" title="Member index and hasApproved read from the vault with eth_call on this visit." /> : <Tag kind="ILLUSTRATION" title="Connect a wallet to see whether this address is a vault member." />}
             </div>
-            <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
-              Whether the connected address is a member of the live secret, which member it is, and which pending requests it has already approved on chain.
-              Read-only — to approve, use QoreX in the member-card panel below (when eligible) or the CLI with the member&apos;s ML-DSA-87 key.
-            </p>
+            <p className="lk-panel__lead">Member index and approvals on chain. To approve, use QoreX below or the CLI.</p>
             {!address && (
               <p className="lk-small" style={{ marginTop: 12 }}>Connect QoreX above to see your membership and pending requests.</p>
             )}
@@ -512,24 +517,23 @@ export default function AppPage() {
             )}
             {address && membership && membership.map((m) => (
               <div key={m.secretId} style={{ marginTop: 14 }}>
-                <p style={{ fontSize: '1.05rem' }}>
-                  <b>{m.isMember ? `You are member ${m.memberIndex! + 1} of ${m.members.length}` : 'You are not a member of this secret'}</b>
-                  {' · '}k={m.k} · delay {m.delayBlocks} blocks
-                </p>
-                <p className="lk-small lk-muted">
-                  Secret <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{m.secretId.slice(0, 18)}…</span>
-                  {' · '}Members: {m.members.map((a) => shortAddress(a)).join(', ')}
-                </p>
+                <FactRows label="Membership" rows={[
+                  { label: 'Member', value: <b>{m.isMember ? `You are member ${m.memberIndex! + 1} of ${m.members.length}` : 'You are not a member of this secret'}</b>, status: m.isMember ? <span className="lk-pill lk-pill--ok">Member</span> : <span className="lk-pill lk-pill--muted">Not a member</span> },
+                  { label: 'Quorum', value: `k=${m.k}` },
+                  { label: 'Delay', value: `${m.delayBlocks} blocks` },
+                  { label: 'Secret', value: <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{m.secretId.slice(0, 18)}…</span> },
+                  { label: 'Members', value: m.members.map((a) => shortAddress(a)).join(', ') },
+                ]} />
                 {m.pending.length === 0 && (
                   <p className="lk-small lk-muted">No pending requests for this secret right now.</p>
                 )}
-                {m.pending.map((pr) => (
-                  <p key={pr.id} className="lk-small" style={{ marginTop: 6 }}>
-                    Request <b className="lk-nums">#{pr.id}</b> — {pr.approvalCount} approval{pr.approvalCount === 1 ? '' : 's'} so far, expires block <span className="lk-nums">{pr.expiryBlock.toLocaleString('en-US')}</span>
-                    {pr.requestedByMe ? ' · requested by you' : ''}
-                    {m.isMember ? (pr.hasApproved ? ' · you have approved this request on chain ✓' : ' · you have NOT approved this request yet — approve below with QoreX (member card panel) or from the CLI with your ML-DSA-87 key') : ''}
-                  </p>
-                ))}
+                {m.pending.length > 0 && (
+                  <FactRows label="Pending requests" rows={m.pending.map((pr) => ({
+                    label: `Request #${pr.id}`,
+                    value: (<span><span className="lk-nums">{pr.approvalCount} approval{pr.approvalCount === 1 ? '' : 's'}</span>{' · '}expires block <span className="lk-nums">{pr.expiryBlock.toLocaleString('en-US')}</span>{pr.requestedByMe ? ' · requested by you' : ''}{m.isMember && !pr.hasApproved ? ' · not approved yet — approve below' : ''}</span>),
+                    status: m.isMember ? (pr.hasApproved ? <span className="lk-pill lk-pill--ok">Approved ✓</span> : <span className="lk-pill lk-pill--wait">Awaiting you</span>) : undefined,
+                  }))} />
+                )}
               </div>
             ))}
           </section>
@@ -539,18 +543,18 @@ export default function AppPage() {
 
           {/* Demo secret */}
           <section className="lk-panel" aria-label="Demo secret status">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+            <div className="lk-panel__head">
               <h2>secret-01 — sandbox admin credential</h2>
               <span><Tag kind="ILLUSTRATION" title="Walkthrough data. Turns LIVE when the vault contract is deployed and events are read with eth_getLogs." /> <span className="lk-pill lk-pill--wait">{WALKTHROUGH.state}</span></span>
             </div>
-            <p className="lk-small lk-muted">2-of-3 quorum · delay {WALKTHROUGH.delayBlocks} blocks · veto ends the request. <b>Sandbox — not real.</b> This is the staged walkthrough, not the live secret above (live delay: 10 blocks).</p>
-            {/* State at a glance — one sentence, same numbers as the audit trail below. */}
-            <p style={{ marginTop: 10, fontSize: '1.05rem' }}>
-              <b className="lk-nums">{WALKTHROUGH.approvedMembers.length} of {WALKTHROUGH.members} members approved</b>
-              {' · '}quorum ({WALKTHROUGH.quorum}) met
-              {' · '}delay running, <b className="lk-nums">{WALKTHROUGH.delayRemaining} blocks left</b> in the walkthrough
-              {' · '}{WALKTHROUGH.released ? 'released' : 'nothing released yet'} — any member can still veto.
-            </p>
+            <p className="lk-panel__lead">2-of-3 quorum · delay {WALKTHROUGH.delayBlocks} blocks · veto ends the request. <b>Sandbox — not real.</b></p>
+            <FactRows label="Demo secret state" rows={[
+              { label: 'Approvals', value: (<span><b className="lk-nums">{WALKTHROUGH.approvedMembers.length} of {WALKTHROUGH.members} members approved</b>{' · '}quorum ({WALKTHROUGH.quorum}) met</span>), status: <span className="lk-pill lk-pill--ok">Quorum met</span> },
+              { label: 'Delay', value: (<span><b className="lk-nums">{WALKTHROUGH.delayRemaining} blocks left</b>{' · '}release at request block + {WALKTHROUGH.delayBlocks}</span>), status: <span className="lk-pill lk-pill--wait">In delay</span> },
+              { label: 'Release', value: WALKTHROUGH.released ? 'Released' : 'Nothing released yet — emitted as Released(requestId, requester)', status: <span className="lk-pill lk-pill--muted">Not released</span> },
+              { label: 'Veto', value: 'None cast — any member can still veto.', status: <span className="lk-pill lk-pill--muted">Available</span> },
+              { label: 'Walkthrough', value: 'Staged demo — not the live secret above (live delay: 10 blocks).', status: <Tag kind="ILLUSTRATION" title="Walkthrough data, not the live secret." /> },
+            ]} />
             {/* Release pipeline — three stages, not one bar. The old single
                 bar read 100% (2 of 2 approvals) while nothing was released;
                 each stage now shows its own state, so the bar can never
@@ -575,20 +579,15 @@ export default function AppPage() {
                 <span>{WALKTHROUGH.released ? 'released' : 'not released · pending'}</span>
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginTop: 20 }}>
-              <div><div className="lk-card__label">Delay remaining</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }} className="lk-nums">{WALKTHROUGH.delayRemaining} blocks <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">walkthrough — delay just started, {WALKTHROUGH.delayRemaining} of {WALKTHROUGH.delayBlocks} blocks left; release at request block + {WALKTHROUGH.delayBlocks}</div></div>
-              <div><div className="lk-card__label">Veto state</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>None cast <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">any member can veto during the delay</div></div>
-              <div><div className="lk-card__label">Release event</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{WALKTHROUGH.released ? 'Released' : 'Not released'} <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">emitted as Released(requestId, requester)</div></div>
-            </div>
             <div className="lk-notice" style={{ marginTop: 20 }}>
-              Accepted risks: if two members collude they can release this secret. One member can veto and end the request. A release reveals the secret permanently — rotation after release is the owner&apos;s job.
+              Accepted risk: two members together can release this secret. A release reveals it permanently — rotate it after release.
             </div>
           </section>
 
           {/* Members */}
           <section className="lk-panel" aria-label="Members">
             <h2>Members — 3 of 3 enrolled</h2>
-            <p className="lk-small lk-muted">Each member registers their own post-quantum key and KEM key from their own device (CLI or QoreX). No member key is ever entered here.</p>
+            <p className="lk-panel__lead">Each member registers their own key from their own device. No member key is entered here.</p>
             {ENVELOPES.map((m) => (
               <div className="lk-member" key={m.member}>
                 <div>
@@ -598,18 +597,19 @@ export default function AppPage() {
                 <span className={`lk-pill ${m.pill}`}>{m.state}</span>
               </div>
             ))}
-            <p className="lk-small lk-muted" style={{ marginTop: 12 }}>
-              Envelope hashes are fixture values (<Tag kind="RECORDED" title="sha256 of the envelope label, computed offline and committed in the repo" />). Ciphertext hash: <span className="lk-mono" style={{ wordBreak: 'break-all' }} title={CIPHERTEXT_HASH}>{CIPHERTEXT_HASH.slice(0, 32)}…</span>
-            </p>
+            <FactRows label="Envelope hashes" rows={[
+              { label: 'Envelope hashes', value: 'Fixture values (sha256 of the envelope label, computed offline).', status: <Tag kind="RECORDED" title="sha256 of the envelope label, computed offline and committed in the repo" /> },
+              { label: 'Ciphertext hash', value: <span className="lk-mono" style={{ wordBreak: 'break-all' }} title={CIPHERTEXT_HASH}>{CIPHERTEXT_HASH.slice(0, 32)}…</span> },
+            ]} />
           </section>
 
           {/* Audit trail */}
           <section className="lk-panel" aria-label="Audit trail">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+            <div className="lk-panel__head">
               <h2>Audit trail</h2>
               <Tag kind="ILLUSTRATION" title="Walkthrough events. Once the vault is deployed these rows come from eth_getLogs and link to the explorer." />
             </div>
-            <p className="lk-small lk-muted">Every approval, veto, re-seal and release is an on-chain event with a block height. Nothing here is typed by hand once the vault is live.</p>
+            <p className="lk-panel__lead">Every approval, veto, re-seal and release is an on-chain event with a block height.</p>
             <div className="lk-audit" style={{ marginTop: 12 }}>
               {AUDIT.map((a, i) => (
                 <div className="lk-audit__row" key={i}>
@@ -624,9 +624,14 @@ export default function AppPage() {
           {/* Registry status */}
           <section className="lk-panel" aria-label="Registry status">
             <h2>Multisig registry</h2>
-            <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
-              LockstepVault is deployed at <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address}</a> (deploy tx <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a>, block {VAULT.deployBlock.toLocaleString('en-US')}). Live requests and the member set are read from the vault itself in the <b>Live vault state</b> panel above — the registry endpoint is <span className="lk-mono">GET /qorechain/pqc/v1/multisig/{"{address}"}</span> on api-testnet.qore.host. The deployed bytecode (9,179 bytes) matches the current source (commit 93c9c7b) byte-for-byte, verified by eth_getCode against a fresh Foundry build; live requests exist on it — see the Live vault state panel above.
-            </p>
+            <FactRows label="Registry status" rows={[
+              { label: 'Vault', value: <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address}</a>, status: <Tag kind="LIVE" title="Deployed, verified by eth_getCode" /> },
+              { label: 'Deploy tx', value: <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a> },
+              { label: 'Deploy block', value: <span className="lk-nums">{VAULT.deployBlock.toLocaleString('en-US')}</span> },
+              { label: 'Bytecode', value: '9,179 bytes — matches the current source (commit 93c9c7b) byte-for-byte, verified by eth_getCode.' },
+              { label: 'Registry endpoint', value: <span className="lk-mono">GET /qorechain/pqc/v1/multisig/{'{address}'}</span> },
+              { label: 'Requests', value: 'Live requests and members are read from the vault — see Live vault state above.' },
+            ]} />
             <p className="lk-small" style={{ marginTop: 12 }}>
               <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Open the Diana explorer ↗</a>
             </p>

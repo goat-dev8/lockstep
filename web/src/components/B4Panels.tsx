@@ -25,7 +25,7 @@
  *   The mnemonic is never displayed, never logged, never sent anywhere.
  */
 import { useState } from 'react';
-import { Tag } from './bits';
+import { FactRows, Tag } from './bits';
 import { VAULT } from '../lib/live';
 import {
   buildCardData,
@@ -348,23 +348,19 @@ export function B4Panels({
     <>
       {/* Member card + QoreX approvals (Pattern A, LIVE since probe A passed) */}
       <section className="lk-panel" id="b4-pattern-a" aria-label="Member card and approvals with QoreX">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+        <div className="lk-panel__head">
           <h2>Member card &amp; approvals with QoreX</h2>
           <Tag kind="LIVE" title="Day-1 probe A passed live 29 Nov 2026: QoreX opened the sign sheet and returned a 4,627-byte ML-DSA-87 signature, verified on chain. Nothing here claims a card or approval is on chain." />
         </div>
-        <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
-          QoreX refuses KEM registration from sites, so the page makes the ML-KEM-1024 key and QoreX signs the card — the vault stores the card
-          only after <span className="lk-mono">pqcVerify</span> + proof of possession. Approvals work the same way: QoreX signs, a relayer broadcasts,
-          the contract counts only valid ML-DSA-87 signatures. Signing is live: probe A passed on 29 Nov 2026, with QoreX returning a 4,627-byte
-          ML-DSA-87 signature verified on chain. The signature QoreX returns is a hybrid object — the vault verifies the ML-DSA-87 half
-          (4,627 bytes), not the 64-byte classical half beside it. A coin-60 (MetaMask-imported) account can sign it too: its ML-DSA-87
-          half verifies on chain, as long as the account has a registered ML-DSA-87 key.
-        </p>
-        <p className="lk-small" style={{ marginTop: 8 }}>
-          QoreX native lane: {nativeLane.present ? `present (capabilities: ${nativeLane.capabilities.join(', ') || 'none announced'})` : 'not detected on this page'}
-          {' · '}signArbitrary advertised: <b>{nativeLane.signArbitrarySupported ? 'yes' : 'no'}</b>
-          {' · '}Gate: <b>{SIGN_ARBITRARY_GATE}</b> — probe A passed 29 Nov 2026
-        </p>
+        <FactRows label="Member card facts" rows={[
+          { label: 'Card', value: 'QoreX refuses KEM registration from sites, so the page makes the ML-KEM-1024 key and QoreX signs the card. The vault stores it only after pqcVerify + proof of possession.' },
+          { label: 'Approvals', value: 'QoreX signs, a relayer broadcasts. Only valid ML-DSA-87 signatures count.' },
+          { label: 'Signature', value: 'Hybrid object — the vault verifies the ML-DSA-87 half (4,627 bytes), not the 64-byte classical half. A coin-60 account can sign it too, with a registered ML-DSA-87 key.' },
+        ]} />
+        <FactRows label="Native lane" rows={[
+          { label: 'Native lane', value: nativeLane.present ? `Present — capabilities: ${nativeLane.capabilities.join(', ') || 'none announced'}` : 'Not detected on this page' },
+          { label: 'Signing gate', value: (<span>signArbitrary advertised: <b>{nativeLane.signArbitrarySupported ? 'yes' : 'no'}</b>{' · '}Gate: <b>{SIGN_ARBITRARY_GATE}</b> — probe A passed 29 Nov 2026</span>) },
+        ]} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <button type="button" className="lk-btn lk-btn--primary" onClick={doSignCard} disabled={!address || !identity || signBusy}>
             <span>{signBusy ? 'Waiting for QoreX…' : 'Sign my card with QoreX'}</span>
@@ -410,14 +406,16 @@ export function B4Panels({
 
       {/* Key file (Pattern C) */}
       <section className="lk-panel" id="b4-keyfile" aria-label="Key file">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+        <div className="lk-panel__head">
           <h2>Key file — your decryption key</h2>
           <Tag kind="LIVE" title="The key is generated in this page with @qorechain/qoreseal (ML-KEM-1024) and never leaves it except as your encrypted download." />
         </div>
-        <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
-          The ML-KEM-1024 decryption key is generated in this page and saved as an encrypted key file (AES-256-GCM, PBKDF2 210,000 rounds).
-          It is never stored on any server. Lose the file and the passphrase and the identity cannot be recovered.
-        </p>
+        <FactRows label="Key file facts" rows={[
+          { label: 'Key', value: 'ML-KEM-1024 decryption key, generated in this page.' },
+          { label: 'File', value: 'Encrypted key file (AES-256-GCM, PBKDF2 210,000 rounds).' },
+          { label: 'Storage', value: 'Never stored on any server.' },
+          { label: 'Recovery', value: 'Lose the file and the passphrase and the identity cannot be recovered.' },
+        ]} />
         <label className="lk-small" style={{ display: 'block', marginTop: 12 }}>
           Key file passphrase (at least 8 characters):{' '}
           <input
@@ -453,12 +451,12 @@ export function B4Panels({
           />
         </label>
         {identity && (
-          <div className="lk-small" style={{ marginTop: 12 }}>
-            <p>Identity: <span className="lk-mono">{identity.cosmos}</span></p>
-            <p>EVM: <span className="lk-mono">{identity.evmAddress}</span></p>
-            <p>KEM public key hash (the card value): <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{kemHash}</span></p>
-            {keyFile && <p>Key file: <span className="lk-mono">{keyFile.magic}</span> · created {keyFile.createdAt}</p>}
-          </div>
+          <FactRows label="Browser identity" rows={[
+            { label: 'Identity', value: <span className="lk-mono">{identity.cosmos}</span> },
+            { label: 'EVM', value: <span className="lk-mono">{identity.evmAddress}</span> },
+            { label: 'KEM public key hash', value: <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{kemHash}</span> },
+            ...(keyFile ? [{ label: 'Key file', value: (<span><span className="lk-mono">{keyFile.magic}</span>{' · '}created {keyFile.createdAt}</span>) }] : []),
+          ]} />
         )}
         {identityNote && <p role="status" className="lk-small" style={{ marginTop: 10 }}>{identityNote}</p>}
         {identityError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{identityError}</p>}
@@ -466,14 +464,15 @@ export function B4Panels({
 
       {/* Member without QoreX (Pattern C, proven live 29 Nov 2026) */}
       <section className="lk-panel" id="b4-pattern-c" aria-label="Member without QoreX">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+        <div className="lk-panel__head">
           <h2>Member without QoreX — this browser</h2>
           <Tag kind="LIVE" title="Proven live 29 Nov 2026: the Pattern C end-to-end passed on Diana with a fresh browser identity (page registered the key with PoP, registered the KEM card and approved request 0 on the throwaway B4 vault 0xb861803a…, same source as the production vault)." />
         </div>
-        <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
-          No QoreX? This page generates the ML-DSA-87 + ML-KEM-1024 keys, registers them with proof of possession itself, and approves on chain
-          with its own key. The account must be funded first (testnet faucet or a transfer) — registration answers “account does not exist” until then.
-        </p>
+        <FactRows label="Member without QoreX" rows={[
+          { label: 'How', value: 'This page generates the ML-DSA-87 + ML-KEM-1024 keys, registers them with proof of possession, and approves on chain.' },
+          { label: 'Funding', value: 'The account must be funded first — registration answers “account does not exist” until then.' },
+          { label: 'Status', value: 'Proven live 29 Nov 2026 on Diana (fresh browser identity, throwaway B4 vault).' },
+        ]} />
         <label className="lk-small" style={{ display: 'block', marginTop: 12 }}>
           Vault:{' '}
           <input

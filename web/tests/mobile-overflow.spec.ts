@@ -18,10 +18,14 @@ test('/app stays 390px wide and the summary counts every request', async ({ page
   // The live vault panel reads Diana with eth_call; give the chain read time.
   await page.waitForSelector('.lk-table', { timeout: 60_000 });
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth), { timeout: 10_000 }).toBe(390);
-  const summary = await page.locator('#live-vault p', { hasText: 'requests on chain' }).innerText();
-  const m = summary.match(/(\d+) requests on chain · (\d+) pending · (\d+) in delay · (\d+) released · (\d+) vetoed/);
-  expect(m, `summary line: ${summary}`).not.toBeNull();
-  expect(Number(m![1])).toBe(Number(m![2]) + Number(m![3]) + Number(m![4]) + Number(m![5]));
+  const counts = await page.locator('#live-vault .lk-facts__row').evaluateAll((rows) => {
+    const get = (label: string) => {
+      const row = rows.find((r) => r.querySelector('.lk-facts__label')?.textContent?.trim() === label);
+      return Number(row?.querySelector('.lk-facts__value')?.textContent?.replace(/\D/g, '') ?? NaN);
+    };
+    return { total: get('Requests'), pending: get('Pending'), delay: get('In delay'), released: get('Released'), vetoed: get('Vetoed') };
+  });
+  expect(counts.total, `counts: ${JSON.stringify(counts)}`).toBe(counts.pending + counts.delay + counts.released + counts.vetoed);
   // The table itself is wider than the phone — it must scroll inside its
   // container, not stretch the page.
   const wrap = page.locator('.lk-tablewrap');

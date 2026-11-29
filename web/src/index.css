@@ -504,13 +504,13 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
    can strand on a line of its own. text-wrap: pretty keeps the last line
    of a short value from being a lone word or punctuation mark. */
 .lk-facts { margin: 12px 0 0; }
-.lk-facts__row { display: grid; grid-template-columns: minmax(104px, 168px) minmax(0, 1fr) auto; gap: 6px 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--lk-line); }
+.lk-facts__row { display: grid; grid-template-columns: minmax(104px, 168px) minmax(0, 1fr) 148px; gap: 6px 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--lk-line); }
 .lk-facts__row:last-child { border-bottom: 0; }
 .lk-facts__label { font-size: 0.85rem; color: var(--lk-muted); }
 .lk-facts__value { min-width: 0; overflow-wrap: anywhere; font-size: 0.98rem; text-wrap: pretty; }
 .lk-facts__status { text-align: right; }
 .lk-facts__status .lk-tag, .lk-facts__status .lk-pill { white-space: nowrap; }
-@media (max-width: 640px) { .lk-facts__row { grid-template-columns: minmax(88px, 118px) minmax(0, 1fr) auto; gap: 4px 10px; padding: 9px 0; } }
+@media (max-width: 640px) { .lk-facts__row { grid-template-columns: minmax(88px, 112px) minmax(0, 1fr) 118px; gap: 4px 10px; padding: 9px 0; } .lk-facts__status .lk-tag { font-size: 10px; padding: 3px 7px; } }
 /* Panel head: title left, status chip right — one layout in every panel. */
 .lk-panel__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
 .lk-panel__head h2 { margin-bottom: 0; }

@@ -19,7 +19,7 @@ export function FactRows({ rows, label }: { rows: FactRow[]; label?: string }) {
         <div className="lk-facts__row" key={r.label}>
           <dt className="lk-facts__label">{r.label}</dt>
           <dd className="lk-facts__value">{r.value}</dd>
-          {r.status ? <dd className="lk-facts__status">{r.status}</dd> : null}
+          <dd className="lk-facts__status">{r.status ?? null}</dd>
         </div>
       ))}
     </dl>
