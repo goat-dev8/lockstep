@@ -1,4 +1,4 @@
-import { useMotionValueEvent, useReducedMotion, useScroll } from 'framer-motion';
+import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag } from './bits';
@@ -64,20 +64,28 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
-  const [dialDeg, setDialDeg] = useState(still ? 50 : 0);
-  const [doorGap, setDoorGap] = useState(still ? 52 : 0);
-  const [glow, setGlow] = useState(still ? 1 : 0.12);
-  const [keyhole, setKeyhole] = useState(still ? 1 : 0);
-  const [cue, setCue] = useState(1);
+  /* Scroll-driven values are MotionValues, not React state: the dial turns,
+     the doors part and the light grows without a single re-render per
+     scroll frame — that per-frame setState was the judder in the ritual.
+     Reduced motion pins every value at its final, open state. */
+  const dialDeg = useTransform(scrollYProgress, (p) => (still ? 50 : p * 50));
+  const doorGap = useTransform(scrollYProgress, (p) => (still ? 52 : p * 52));
+  const doorGapNeg = useTransform(doorGap, (g) => -g);
+  const glow = useTransform(scrollYProgress, (p) => (still ? 1 : 0.12 + p * 0.88));
+  const raysOpacity = useTransform(glow, (g) => g * 0.55);
+  const keyhole = useTransform(scrollYProgress, (p) => (still ? 1 : p < 0.55 ? 0 : (p - 0.55) / 0.45));
+  const cue = useTransform(scrollYProgress, (p) => (still ? 0 : p < 0.08 ? 1 - p / 0.08 : 0));
+  /* Locks are discrete: state updates only when a lock actually flips
+     (three moments in the whole scroll), never on every frame. */
   const [openLocks, setOpenLocks] = useState<boolean[]>(still ? [true, true, true] : [false, false, false]);
+  const prevLocks = useRef(openLocks);
   useMotionValueEvent(scrollYProgress, 'change', (p) => {
     if (still) return;
-    setDialDeg(p * 50);
-    setDoorGap(p * 52);
-    setGlow(0.12 + p * 0.88);
-    setKeyhole(p < 0.55 ? 0 : (p - 0.55) / 0.45);
-    setCue(p < 0.08 ? 1 - p / 0.08 : 0);
-    setOpenLocks(LOCKS.map((l) => p >= l.openAt));
+    const next = LOCKS.map((l) => p >= l.openAt);
+    if (next.some((v, i) => v !== prevLocks.current[i])) {
+      prevLocks.current = next;
+      setOpenLocks(next);
+    }
   });
 
   const ticks = Array.from({ length: 60 }, (_, i) => {
@@ -131,17 +139,17 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
           {/* rim + turning tick ring + circular text */}
           <circle cx={320} cy={320} r={288} fill="none" stroke="#ddd5c2" strokeWidth={2} />
           <circle cx={320} cy={320} r={250} fill="none" stroke="#ddd5c2" strokeWidth={1.5} />
-          <g transform={`rotate(${dialDeg} 320 320)`}>
+          <motion.g style={{ rotate: dialDeg, transformBox: 'fill-box', transformOrigin: 'center' }}>
             {ticks}
             <text fontSize={13} letterSpacing={3} fill="#77591a" fontFamily="ui-monospace, Menlo, monospace">
               <textPath href="#lk-dial-ring">TWO OF THREE · IN STEP · TWO OF THREE · IN STEP ·</textPath>
             </text>
-          </g>
+          </motion.g>
 
           {/* light + keyhole behind the door */}
-          <circle cx={320} cy={320} r={128} fill="url(#lk-vault-glow)" opacity={glow} />
+          <motion.circle cx={320} cy={320} r={128} fill="url(#lk-vault-glow)" style={{ opacity: glow }} />
           {/* light rays — they grow with the glow as the door parts */}
-          <g opacity={glow * 0.55} className="lk-vault__rays" aria-hidden>
+          <motion.g style={{ opacity: raysOpacity }} className="lk-vault__rays" aria-hidden>
             {Array.from({ length: 12 }, (_, i) => {
               const a = (i * 30 * Math.PI) / 180;
               return (
@@ -151,26 +159,26 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
                   stroke="#e9c46a" strokeWidth={2.5} strokeLinecap="round" />
               );
             })}
-          </g>
+          </motion.g>
           {/* brass dust drifting around the dial */}
           {DUST.map((d, i) => (
             <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="#b08a2e" className="lk-vault__dust" aria-hidden
               style={{ animationDelay: `${d.d}s`, animationDuration: `${d.dur}s` }} />
           ))}
-          <g opacity={keyhole}>
+          <motion.g style={{ opacity: keyhole }}>
             <circle cx={320} cy={314} r={15} fill="#2a2113" />
             <path d="M316 322 H324 L320 338 Z" fill="#2a2113" />
-          </g>
+          </motion.g>
 
           {/* the door — two panels that part with scroll */}
-          <g transform={`translate(${-doorGap} 0)`}>
+          <motion.g style={{ x: doorGapNeg }}>
             <path d="M320 192 A128 128 0 0 0 320 448 Z" fill="#6d5213" stroke="#4a3810" strokeWidth={2} />
             <circle cx={306} cy={320} r={9} fill="#f5f1e8" />
             <circle cx={306} cy={320} r={3.5} fill="#211d16" />
-          </g>
-          <g transform={`translate(${doorGap} 0)`}>
+          </motion.g>
+          <motion.g style={{ x: doorGap }}>
             <path d="M320 192 A128 128 0 0 1 320 448 Z" fill="#77591a" stroke="#4a3810" strokeWidth={2} />
-          </g>
+          </motion.g>
 
           {/* three locks, opening one by one */}
           {LOCKS.map((l, i) => (
@@ -203,7 +211,7 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
             : `${openLocks.filter(Boolean).length} of ${QUORUM.members} members approved — ${QUORUM.needed} needed, the vault stays shut.`}
         </p>
 
-        <p className="lk-vault__cue" style={{ opacity: cue }} aria-hidden>SCROLL — THE VAULT OPENS ↓</p>
+        <motion.p className="lk-vault__cue" style={{ opacity: cue }} aria-hidden>SCROLL — THE VAULT OPENS ↓</motion.p>
       </div>
     </section>
   );
