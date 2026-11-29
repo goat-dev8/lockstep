@@ -3,10 +3,10 @@ import { useRef, useState } from 'react';
 import { Rise } from './bits';
 
 /**
- * Mechanism — the Lockstep mechanism drawn as one SVG line, driven by scroll.
- * Own code, own symbols (lock / keys / tumbler ticks / block countdown), in
- * the project's own paper-and-brass palette. The spine draws itself
- * (stroke line-draw), two member keys slide into the lock at Approve, twenty
+ * Mechanism — the Lockstep mechanism drawn as a ring, driven by scroll.
+ * Own code, own symbols (locks / keys / tumbler ticks / block countdown), in
+ * the project's own paper-and-brass palette. The brass arc fills the ring
+ * with scroll, two member keys slide down into the Approve lock, twenty
  * block ticks fill one by one through the Delay, and the Release shackle
  * swings open only at the end. No pointer tracking anywhere: the only input
  * is scroll position. Reduced motion shows the finished drawing statically.
@@ -25,11 +25,26 @@ const READOUT = [
   'station 4 of 4 — delay done · the secret opens, once',
 ];
 
-const TICKS = 20;
-const TICK_X0 = 530;
+/* Stations on the ring, centre (480, 300), radius 215. */
+const NODES = [
+  { x: 480, y: 85, labelX: 480, labelY: 52, anchor: 'middle' as const },
+  { x: 695, y: 300, labelX: 724, labelY: 304, anchor: 'start' as const },
+  { x: 480, y: 515, labelX: 480, labelY: 548, anchor: 'middle' as const },
+  { x: 265, y: 300, labelX: 236, labelY: 304, anchor: 'end' as const },
+];
+/* Locks just inside the ring, one per station. */
+const LOCKS = [
+  { cx: 480, cy: 152 },
+  { cx: 631, cy: 300 },
+  { cx: 480, cy: 448 },
+  { cx: 329, cy: 300 },
+];
 
-function LockIcon({ x, open, shackleDeg = -42 }: { x: number; open?: boolean; shackleDeg?: number }) {
-  const shacklePath = `M${x + 12} ${122} V108 a12 12 0 0 1 24 0 V122`;
+const TICKS = 20;
+const TICK_X0 = 390;
+
+function RingLock({ cx, cy, open, shackleDeg = -42 }: { cx: number; cy: number; open?: boolean; shackleDeg?: number }) {
+  const shacklePath = `M${cx - 12} ${cy - 2} V${cy - 16} a12 12 0 0 1 24 0 V${cy - 2}`;
   const shackleEl = (
     <path d={shacklePath} fill="none" stroke="#6d5213" strokeWidth={5} strokeLinecap="round" />
   );
@@ -37,15 +52,15 @@ function LockIcon({ x, open, shackleDeg = -42 }: { x: number; open?: boolean; sh
     <g>
       {open ? (
         /* explicit SVG rotate about the left hinge — exact, no CSS origin */
-        <g transform={`rotate(${shackleDeg} ${x + 12} 122)`}>
+        <g transform={`rotate(${shackleDeg} ${cx - 12} ${cy - 2})`}>
           {shackleEl}
         </g>
       ) : (
         shackleEl
       )}
-      <rect x={x} y={120} width={48} height={38} rx={6} fill="#fbfaf5" stroke="#6d5213" strokeWidth={2} />
-      <circle cx={x + 24} cy={140} r={4} fill="#211d16" />
-      <path d={`M${x + 21} 143 L${x + 27} 143 L${x + 24} 152 Z`} fill="#211d16" />
+      <rect x={cx - 24} y={cy - 2} width={48} height={38} rx={6} fill="#fbfaf5" stroke="#6d5213" strokeWidth={2} />
+      <circle cx={cx} cy={cy + 14} r={4} fill="#211d16" />
+      <path d={`M${cx - 3} ${cy + 17} L${cx + 3} ${cy + 17} L${cx} ${cy + 26} Z`} fill="#211d16" />
     </g>
   );
 }
@@ -54,9 +69,9 @@ export function Mechanism() {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.8', 'end 0.35'] });
-  const spineMotion = useTransform(scrollYProgress, (p) => (still ? 1 : p));
+  const arcMotion = useTransform(scrollYProgress, (p) => (still ? 1 : p));
   const keyMotion = useTransform(scrollYProgress, (p) =>
-    still ? 0 : p < 0.25 ? 44 : p > 0.5 ? 0 : 44 - ((p - 0.25) / 0.25) * 44);
+    still ? 0 : p < 0.25 ? -44 : p > 0.5 ? 0 : -44 + ((p - 0.25) / 0.25) * 44);
   const keyOpacity = useTransform(scrollYProgress, (p) =>
     still ? 1 : p < 0.25 ? 0 : p > 0.4 ? 1 : (p - 0.25) / 0.15);
   const [shackleDeg, setShackleDeg] = useState(still ? -42 : 0);
@@ -74,9 +89,9 @@ export function Mechanism() {
       <div className="lk-wrap">
         <div className="lk-mech__head">
           <div>
-            <Rise as="h2" className="lk-display lk-h2" text="The mechanism, drawn in one line." />
+            <Rise as="h2" className="lk-display lk-h2" text="The mechanism, drawn in one circle." />
             <p className="lk-lead" style={{ marginTop: 14 }}>
-              Scroll and the drawing builds itself: seal, approve, delay, release. Every moving
+              Scroll and the ring fills itself: seal, approve, delay, release. Every moving
               part is the mechanism — nothing here moves for decoration.
             </p>
           </div>
@@ -98,51 +113,57 @@ export function Mechanism() {
         </div>
 
         <div className="lk-mech__scroll">
-        <svg viewBox="0 0 960 250" className="lk-mech__svg" role="img" aria-label="Diagram: seal, approve, delay, release — the four stations of a Lockstep vault">
-          {/* spine — draws itself with scroll */}
-          <line x1={120} y1={70} x2={840} y2={70} stroke="#ddd5c2" strokeWidth={2} />
-          <motion.line
-            x1={120} y1={70} x2={840} y2={70} stroke="#8c6a1f" strokeWidth={2}
-            style={{ pathLength: spineMotion }}
-          />
+        <svg viewBox="0 0 960 640" className="lk-mech__svg" role="img" aria-label="Diagram: seal, approve, delay, release — the four stations of a Lockstep vault, arranged on a ring">
+          {/* ring — the brass arc fills it with scroll */}
+          <circle cx={480} cy={300} r={215} fill="none" stroke="#ddd5c2" strokeWidth={2} />
+          <motion.circle cx={480} cy={300} r={215} fill="none" stroke="#8c6a1f" strokeWidth={3}
+            transform="rotate(-90 480 300)" style={{ pathLength: arcMotion }} />
           {STATIONS.map((s, i) => {
-            const cx = 120 + i * 240;
+            const node = NODES[i];
             const on = i <= station;
             return (
               <g key={s.n}>
-                <circle cx={cx} cy={70} r={16} fill={on ? '#8c6a1f' : '#fbfaf5'} stroke="#8c6a1f" strokeWidth={2} />
-                <text x={cx} y={74.5} textAnchor="middle" fontSize={13} fontWeight={700}
+                <circle cx={node.x} cy={node.y} r={16} fill={on ? '#8c6a1f' : '#fbfaf5'} stroke="#8c6a1f" strokeWidth={2} />
+                <text x={node.x} y={node.y + 4.5} textAnchor="middle" fontSize={13} fontWeight={700}
                   fill={on ? '#fff8e6' : '#8c6a1f'} fontFamily="ui-monospace, Menlo, monospace">{s.n}</text>
-                <text x={cx} y={228} textAnchor="middle" fontSize={11} letterSpacing={2}
+                <text x={node.labelX} y={node.labelY} textAnchor={node.anchor} fontSize={11} letterSpacing={2}
                   fill="#4c463a" fontFamily="ui-monospace, Menlo, monospace">{s.label.toUpperCase()}</text>
               </g>
             );
           })}
 
-          {/* station 1 — sealed lock */}
-          <LockIcon x={96} />
+          {/* centre emblem — the quorum itself */}
+          <circle cx={480} cy={300} r={52} fill="#fbfaf5" stroke="#8c6a1f" strokeWidth={2} />
+          <text x={480} y={308} textAnchor="middle" fontSize={26} fontWeight={700} fill="#211d16"
+            fontFamily="'Iowan Old Style', Georgia, serif">2/3</text>
+          <text x={480} y={328} textAnchor="middle" fontSize={10} letterSpacing={2} fill="#4c463a"
+            fontFamily="ui-monospace, Menlo, monospace">QUORUM</text>
 
-          {/* station 2 — two keys slide into the lock */}
-          <LockIcon x={336} />
-          <motion.g style={{ x: keyMotion, opacity: keyOpacity }}>
+          {/* station 1 — sealed lock */}
+          <RingLock cx={LOCKS[0].cx} cy={LOCKS[0].cy} />
+
+          {/* station 2 — two keys slide down into the lock */}
+          <RingLock cx={LOCKS[1].cx} cy={LOCKS[1].cy} />
+          <motion.g style={{ y: keyMotion, opacity: keyOpacity }}>
             <g stroke="#8c6a1f" strokeWidth={3} fill="none" strokeLinecap="round">
-              <circle cx={302} cy={140} r={7} />
-              <path d="M309 140 H334 M322 140 v6 M329 140 v6" />
-              <circle cx={418} cy={140} r={7} />
-              <path d="M411 140 H386 M398 140 v6 M391 140 v6" />
+              <circle cx={615} cy={232} r={7} />
+              <path d="M615 239 V284 M615 270 h-7 M615 278 h-7" />
+              <circle cx={647} cy={232} r={7} />
+              <path d="M647 239 V284 M647 270 h7 M647 278 h7" />
             </g>
           </motion.g>
 
           {/* station 3 — block ticks fill one by one */}
+          <RingLock cx={LOCKS[2].cx} cy={LOCKS[2].cy} />
           {Array.from({ length: TICKS }).map((_, i) => (
-            <rect key={i} x={TICK_X0 + i * 7} y={146} width={5} height={16} rx={1.5}
+            <rect key={i} x={TICK_X0 + i * 9} y={566} width={5} height={16} rx={1.5}
               fill={i < ticks ? '#8c6a1f' : 'transparent'} stroke="#8c6a1f" strokeWidth={1.5} />
           ))}
-          <text x={600} y={196} textAnchor="middle" fontSize={11} letterSpacing={1}
+          <text x={480} y={606} textAnchor="middle" fontSize={11} letterSpacing={1}
             fill="#4c463a" fontFamily="ui-monospace, Menlo, monospace">100 blocks</text>
 
           {/* station 4 — shackle swings open at the end */}
-          <LockIcon x={816} open shackleDeg={shackleDeg} />
+          <RingLock cx={LOCKS[3].cx} cy={LOCKS[3].cy} open shackleDeg={shackleDeg} />
         </svg>
         </div>
 

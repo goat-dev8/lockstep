@@ -198,7 +198,7 @@ export default function Landing() {
       {/* 1 — The vault door: a pinned dial of three locks that opens with scroll */}
       <VaultDoor chain={chain} />
 
-      {/* 2 — k-of-n steps first: the mechanism, drawn in one line */}
+      {/* 2 — the ritual ring: the mechanism, drawn in one circle */}
       <Suspense fallback={<div style={{ minHeight: 480 }} aria-hidden />}>
         <Mechanism />
       </Suspense>
