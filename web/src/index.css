@@ -43,7 +43,7 @@ body {
    it is focused on route change.) Keyboard focus rings on links, buttons
    and inputs are untouched. */
 [tabindex="-1"]:focus { outline: none; }
-[data-dark] :focus-visible, .lk-sheet :focus-visible, .lk-stage :focus-visible { outline-color: var(--lk-brass-soft); }
+[data-dark] :focus-visible, .lk-nav :focus-visible, .lk-sheet :focus-visible, .lk-stage :focus-visible { outline-color: var(--lk-brass-soft); }
 a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-skip { position: fixed; top: -100px; left: 16px; z-index: 100; background: var(--lk-ink); color: var(--lk-paper); padding: 10px 18px; border-radius: 999px; font-weight: 600; text-decoration: none; transition: top 0.2s var(--lk-ease); }
 .lk-skip:focus-visible { top: 12px; outline-color: var(--lk-brass-soft); }
@@ -110,26 +110,30 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 
 /* Nav — fixed at the top of the page, always visible: it never scrolls
    away, so the visitor can always jump to a section or open the app, even
-   during the pinned hero. The paper background + hairline keep it from
-   ever covering hero text, and the hero leaves room for it (see
-   .lk-vault__pin padding-top). Anchor targets keep a matching offset. */
+   during the pinned hero. It is DARK, the same ink as the hero vault room
+   (#16130e): the old paper bar read as a strange light strip above the
+   dark hero and broke the identity. The nav stays dark all the way down
+   the page — it never flips light over the paper sections, so it is one
+   piece with the hero at every scroll position. The hero leaves room for
+   it (see .lk-vault__pin padding-top). Anchor targets keep a matching
+   offset. */
 .lk-nav {
   position: fixed; z-index: 50; left: 0; right: 0; top: 0;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 18px var(--lk-gut);
-  background: var(--lk-paper);
-  border-bottom: 1px solid var(--lk-line);
+  background: var(--lk-dark);
+  border-bottom: 1px solid #3a3122;
 }
-.lk-nav__brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--lk-ink); font-weight: 700; font-size: 1.1rem; }
+.lk-nav__brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--lk-paper); font-weight: 700; font-size: 1.1rem; }
 .lk-nav__mark { width: 30px; height: 30px; flex: none; }
 .lk-nav__links { display: flex; gap: 22px; }
-.lk-nav__links a { text-decoration: none; color: var(--lk-ink-soft); font-size: 0.95rem; white-space: nowrap; padding: 6px 2px; }
-.lk-nav__links a:hover { color: var(--lk-ink); }
-.lk-nav__links a.is-active { color: var(--lk-ink); box-shadow: inset 0 -2px 0 var(--lk-brass); }
+.lk-nav__links a { text-decoration: none; color: #cfc8b8; font-size: 0.95rem; white-space: nowrap; padding: 6px 2px; }
+.lk-nav__links a:hover { color: var(--lk-paper); }
+.lk-nav__links a.is-active { color: var(--lk-paper); box-shadow: inset 0 -2px 0 var(--lk-brass-soft); }
 .lk-nav__end { display: flex; align-items: center; gap: 14px; }
-.lk-nav__net { display: inline-flex; align-items: center; gap: 7px; font-size: 0.85rem; color: var(--lk-ink-soft); }
-.lk-nav__menu { display: none; width: 44px; height: 44px; border: 1px solid var(--lk-line); border-radius: 999px; background: var(--lk-surface); cursor: pointer; }
-.lk-nav__menu i { display: block; width: 18px; height: 2px; background: var(--lk-ink); margin: 4px auto; }
+.lk-nav__net { display: inline-flex; align-items: center; gap: 7px; font-size: 0.85rem; color: #b8b09c; }
+.lk-nav__menu { display: none; width: 44px; height: 44px; border: 1px solid #3a3122; border-radius: 999px; background: var(--lk-dark-2); cursor: pointer; }
+.lk-nav__menu i { display: block; width: 18px; height: 2px; background: var(--lk-paper); margin: 4px auto; }
 @media (max-width: 1100px) { .lk-nav__net { display: none; } }
 @media (max-width: 900px) {
   .lk-nav__links, .lk-nav__net { display: none; }
@@ -140,6 +144,11 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
   display: flex; flex-direction: column; gap: 8px; padding: 96px var(--lk-gut) 40px;
 }
 .lk-sheet a { color: var(--lk-paper); text-decoration: none; font-size: 2rem; font-family: "Iowan Old Style", Georgia, serif; padding: 10px 0; border-bottom: 1px solid #33302a; }
+/* The sheet's light "Open the app" button needs ink text: the bare
+   .lk-sheet a rule above (paper text) outranks .lk-btn--light, so the
+   button used to render as an empty cream pill — paper text on a paper
+   background. This more specific rule restores the dark label. */
+.lk-sheet a.lk-btn--light { color: var(--lk-ink); border-bottom: 0; padding: 12px 22px; font-size: 1rem; font-family: ui-sans-serif, system-ui, sans-serif; }
 .lk-sheet__close { position: absolute; top: 20px; right: var(--lk-gut); background: none; border: 1px solid #55503f; color: var(--lk-paper); border-radius: 999px; padding: 10px 18px; min-height: 44px; cursor: pointer; }
 
 /* Rise masks */

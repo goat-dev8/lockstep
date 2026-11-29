@@ -13,10 +13,10 @@ const LINKS: readonly [string, string][] = [
 export function LockMark({ size = 30 }: { size?: number }) {
   return (
     <svg className="lk-nav__mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <path d="M11 15V10a5 5 0 0 1 10 0v5" fill="none" stroke="#77591a" strokeWidth="2.6" strokeLinecap="round" />
-      <rect x="7" y="15" width="18" height="13" rx="3" fill="#77591a" />
-      <circle cx="16" cy="20" r="2.2" fill="#f5f1e8" />
-      <path d="M16 21.5v3" stroke="#f5f1e8" strokeWidth="2" strokeLinecap="round" />
+      <path d="M11 15V10a5 5 0 0 1 10 0v5" fill="none" stroke="#c9a13b" strokeWidth="2.6" strokeLinecap="round" />
+      <rect x="7" y="15" width="18" height="13" rx="3" fill="#c9a13b" />
+      <circle cx="16" cy="20" r="2.2" fill="#16130e" />
+      <path d="M16 21.5v3" stroke="#16130e" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -64,8 +64,9 @@ export function Nav() {
     <>
       {/* The header is fixed: it stays visible through the whole page,
           including during the pinned hero, so the visitor can always jump
-          to a section or open the app. Its paper background never covers
-          hero text — the hero leaves room for it (see .lk-vault__pin). */}
+          to a section or open the app. It is dark, the same ink as the
+          hero vault room — one piece with the hero at every scroll
+          position. The hero leaves room for it (see .lk-vault__pin). */}
       <header className="lk-nav">
         <Link to="/" className="lk-nav__brand"><LockMark />Lockstep</Link>
         <nav className="lk-nav__links" aria-label="Sections">
