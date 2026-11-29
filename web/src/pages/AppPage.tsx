@@ -451,10 +451,12 @@ export default function AppPage() {
                 <p style={{ fontSize: '1.05rem' }}>
                   <b className="lk-nums">{vaultLive.data.requestCount} request{vaultLive.data.requestCount === 1 ? '' : 's'} on chain</b>
                   {' · '}{vaultLive.data.requests.filter((r) => r.statusName === 'PENDING').length} pending
+                  {' · '}{vaultLive.data.requests.filter((r) => r.statusName === 'DELAY').length} in delay
                   {' · '}{vaultLive.data.requests.filter((r) => r.statusName === 'RELEASED').length} released
                   {' · '}{vaultLive.data.requests.filter((r) => r.statusName === 'VETOED').length} vetoed
                   {' · '}read {new Date(vaultLive.data.fetchedAt).toLocaleTimeString('en-GB')}
                 </p>
+                <div className="lk-tablewrap">
                 <table className="lk-table">
                   <thead>
                     <tr><th>Request</th><th>Status</th><th>Approvals</th><th>Reseals</th><th>Expiry block</th><th>Release block</th><th>Requester</th></tr>
@@ -476,6 +478,7 @@ export default function AppPage() {
                     })}
                   </tbody>
                 </table>
+                </div>
                 {Object.entries(vaultLive.data.secrets).map(([id, s]) => (
                   <p className="lk-small lk-muted" key={id} style={{ marginTop: 12 }}>
                     Secret <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{id.slice(0, 18)}…</span> — {s.members.length} members, k={s.k}, delay {s.delayBlocks} blocks.

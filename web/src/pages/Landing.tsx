@@ -56,14 +56,19 @@ function DevicePreview({ step }: { step: number }) {
 function Shatter() {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.85', 'end 0.45'] });
-  const g1x = useTransform(scrollYProgress, [0, 1], [0, -40]);
-  const g1y = useTransform(scrollYProgress, [0, 1], [0, -38]);
+  /* Shatter drift, kept inside the card: the card has 28px padding and
+     overflow:hidden, so a -40px x-shift (or +64px y-shift) pushed the hex
+     lines past the card edge and clipped them on a 390px phone. The
+     reduced ranges (±14–22px x, -20–+20px y, plus the rotations and the
+     fade) still read as a shatter while every line stays in bounds. */
+  const g1x = useTransform(scrollYProgress, [0, 1], [0, -18]);
+  const g1y = useTransform(scrollYProgress, [0, 1], [0, -20]);
   const g1r = useTransform(scrollYProgress, [0, 1], [0, -10]);
-  const g2x = useTransform(scrollYProgress, [0, 1], [0, 48]);
-  const g2y = useTransform(scrollYProgress, [0, 1], [0, 30]);
+  const g2x = useTransform(scrollYProgress, [0, 1], [0, 22]);
+  const g2y = useTransform(scrollYProgress, [0, 1], [0, 16]);
   const g2r = useTransform(scrollYProgress, [0, 1], [0, 8]);
-  const g3x = useTransform(scrollYProgress, [0, 1], [0, -24]);
-  const g3y = useTransform(scrollYProgress, [0, 1], [0, 64]);
+  const g3x = useTransform(scrollYProgress, [0, 1], [0, -14]);
+  const g3y = useTransform(scrollYProgress, [0, 1], [0, 20]);
   const g3r = useTransform(scrollYProgress, [0, 1], [0, 12]);
   const fade = useTransform(scrollYProgress, [0.55, 1], [1, 0.15]);
   const key = '7f3a9c1e5b2846d0a913f8c2e7b5a4d1c9e0f3a6b8d2e5c7a1f4b9d3e6c8a0b5f2e7d1c4a9b6e3f8a2d5c7';

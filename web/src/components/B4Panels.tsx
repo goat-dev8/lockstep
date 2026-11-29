@@ -438,12 +438,12 @@ export function B4Panels({
             value={cVault}
             onChange={(e) => setCVault(e.target.value)}
             aria-label="Vault address"
-            style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit', minWidth: 380, fontFamily: 'ui-monospace, Menlo, monospace' }}
+            style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit', width: '100%', maxWidth: 480, minWidth: 0, fontFamily: 'ui-monospace, Menlo, monospace', boxSizing: 'border-box' }}
           />
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <button type="button" className="lk-btn lk-btn--primary" onClick={doRegisterBrowserIdentity} disabled={!identity || cBusy}>
-            <span>{cBusy ? 'Broadcasting…' : 'Register my key (proof of possession)'}</span>
+            <span>{cBusy ? 'Broadcasting…' : 'Register my key'}</span>
           </button>
           <button type="button" className="lk-btn lk-btn--ghost" onClick={doOpenWindow} disabled={!identity || cBusy}>
             <span>Open EVM window</span>
