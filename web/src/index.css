@@ -516,7 +516,7 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-panel__head h2 { margin-bottom: 0; }
 /* Panel lead: at most one short line under the heading — it answers what
    this panel is and what to do next, nothing more. */
-.lk-panel__lead { font-size: 0.95rem; color: var(--lk-muted); margin-top: 6px; max-width: 62ch; text-wrap: pretty; }
+.lk-panel__lead { font-size: 0.95rem; color: var(--lk-muted); margin-top: 6px; text-wrap: pretty; }
 .lk-panel p, .lk-notice { text-wrap: pretty; overflow-wrap: break-word; }
 
 /* App dashboard */
