@@ -1,4 +1,4 @@
-import { motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
+import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { useRef, useState, type ReactNode } from 'react';
 import { Rise } from './bits';
 
@@ -7,7 +7,6 @@ export function Story({ steps, preview }: { steps: [string, string][]; preview: 
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
   const [step, setStep] = useState(0);
   useMotionValueEvent(scrollYProgress, 'change', (p) => setStep(Math.min(steps.length - 1, Math.floor(p * (steps.length + 0.0001)))));
-  const bar = useTransform(scrollYProgress, [0, 1], [0, 1]);
   return (
     <section ref={ref} className="lk-story" id="story">
       <div className="lk-story__pin">
@@ -15,7 +14,11 @@ export function Story({ steps, preview }: { steps: [string, string][]; preview: 
           <div className="lk-story__copy">
             <Rise as="h2" className="lk-display lk-h2" text="One secret. Three people. No single key." />
             <div className="lk-story__track">
-              <motion.div className="lk-story__bar" style={{ scaleY: bar }} />
+              <div className="lk-story__tumblers" aria-hidden>
+                {steps.map((_, i) => (
+                  <span key={i} className={`lk-story__tumbler ${i <= step ? 'is-set' : ''}`} />
+                ))}
+              </div>
               {steps.map(([h, p], i) => (
                 <motion.div key={h} className="lk-story__step" animate={{ opacity: i === step ? 1 : 0.28 }}>
                   <span className="lk-story__n">0{i + 1}</span>

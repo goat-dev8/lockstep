@@ -1,5 +1,5 @@
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
-import { useRef } from 'react';
+import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Rise } from './bits';
 import { Lattice } from './Lattice';
@@ -22,22 +22,59 @@ export function SvgCheck({ on }: { on: boolean }) {
   );
 }
 
+/**
+ * Quorum lock — the Lockstep final CTA. Scroll drives the mechanism itself:
+ * three member keys arrive in step; the moment the second approval lands the
+ * shackle swings open and the veto delay counts down block by block (100 → 0).
+ * No generic expanding card: the lock opening IS the animation.
+ */
 export function ExpandingCta() {
   const ref = useRef<HTMLElement>(null);
+  const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'start start'] });
-  const inset = useTransform(scrollYProgress, [0, 0.85], ['5%', '0%']);
-  const radius = useTransform(scrollYProgress, [0, 0.85], [40, 0]);
+  const shackleMotion = useTransform(scrollYProgress, [0.45, 0.9], [0, -42]);
+  const [quorum, setQuorum] = useState(still ? { approvals: 2, blocks: 0 } : { approvals: 0, blocks: 100 });
+  useMotionValueEvent(scrollYProgress, 'change', (p) => {
+    if (still) return;
+    const approvals = p < 0.3 ? 0 : p < 0.6 ? 1 : p < 0.9 ? 2 : 3;
+    const blocks = approvals < 2 ? 100 : Math.max(0, Math.round((1 - (p - 0.6) / 0.4) * 100));
+    setQuorum((q) => (q.approvals === approvals && q.blocks === blocks ? q : { approvals, blocks }));
+  });
+  const state =
+    quorum.approvals < 2
+      ? `${quorum.approvals} of 3 approvals · shackle shut`
+      : quorum.blocks > 0
+        ? `quorum reached · shackle open · delay ${quorum.blocks} blocks — any veto still stops it`
+        : 'delay done · the secret opens, once';
   return (
     <section ref={ref} className="lk-final">
-      <motion.div className="lk-final__card" style={{ marginInline: inset, borderRadius: radius }} data-dark>
+      <div className="lk-final__card" data-dark>
         <Lattice variant="accent" spacing={30} intensity={0.9} scrollFollow={false} />
         <div className="lk-final__in">
+          <div className="lk-quorum" aria-hidden>
+            <svg viewBox="0 0 120 120" className="lk-quorum__lock">
+              <motion.g
+                style={{ rotate: still ? -42 : shackleMotion, transformBox: 'fill-box', transformOrigin: 'left bottom' }}
+              >
+                <path d="M42 62 V44 a18 18 0 0 1 36 0 V62" fill="none" stroke="#f5f1e8" strokeWidth="9" strokeLinecap="round" />
+              </motion.g>
+              <rect x="28" y="58" width="64" height="48" rx="9" fill="#f5f1e8" />
+              <circle cx="60" cy="78" r="7" fill="#16130e" />
+              <path d="M56 82 L64 82 L60 96 Z" fill="#16130e" />
+            </svg>
+            <div className="lk-quorum__keys">
+              {['M1', 'M2', 'M3'].map((m, i) => (
+                <span key={m} className={`lk-quorum__key ${i < quorum.approvals ? 'is-on' : ''}`}>{m} ✓</span>
+              ))}
+            </div>
+            <p className="lk-quorum__state">{state}</p>
+          </div>
           <Rise as="h2" className="lk-display" text="Check the vault before you trust it." />
           <p>Read-only. No keys, no signing, no secrets typed into a page. The dashboard shows what the chain says — approvals, vetoes, blocks.</p>
           <Link to="/app" className="lk-btn lk-btn--light"><span>Open the app</span><span className="lk-btn__arrow">→</span></Link>
           <p className="lk-final__note">Testnet only. The demo secret is a sandbox credential, never a real one.</p>
         </div>
-      </motion.div>
+      </div>
     </section>
   );
 }

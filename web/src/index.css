@@ -164,7 +164,12 @@ body {
 .lk-story__grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
 @media (max-width: 900px) { .lk-story__grid { grid-template-columns: 1fr; } }
 .lk-story__track { position: relative; margin-top: 32px; padding-left: 26px; }
-.lk-story__bar { position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--lk-brass); transform-origin: top; }
+/* Synchronised-step tumbler rail: one tumbler pin per story step. Each pin
+   clicks into place (fills brass) only when its step is reached, so the rail
+   reads as four locks falling in step — not a generic scroll progress bar. */
+.lk-story__tumblers { position: absolute; left: 0; top: 6px; bottom: 6px; width: 8px; display: flex; flex-direction: column; gap: 6px; }
+.lk-story__tumbler { flex: 1; border-radius: 999px; background: transparent; border: 1.5px solid var(--lk-brass); opacity: 0.45; transition: background 0.45s var(--lk-ease), opacity 0.45s var(--lk-ease); }
+.lk-story__tumbler.is-set { background: var(--lk-brass); opacity: 1; }
 .lk-story__step { padding: 14px 0; }
 .lk-story__step h3 { font-size: 1.25rem; margin: 2px 0 4px; }
 .lk-story__step p { color: var(--lk-ink-soft); max-width: 46ch; }
@@ -208,7 +213,9 @@ body {
 /* Marquee */
 .lk-proof { padding: 96px 0 40px; overflow: hidden; }
 .lk-marquee { overflow: hidden; padding: 14px 0; border-block: 1px solid var(--lk-line); margin-top: 36px; }
-.lk-marquee__track { display: flex; gap: 12px; width: max-content; animation: lk-marq 46s linear infinite; }
+.lk-marquee__track { display: flex; gap: 12px; width: max-content; animation: lk-marq 48s steps(12) infinite; }
+/* Block-stepped ticker: advances one block at a time, like blocks being
+   appended — not a smooth generic scroll. */
 .lk-marquee:hover .lk-marquee__track { animation-play-state: paused; }
 @keyframes lk-marq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .lk-chip {
@@ -253,7 +260,16 @@ body {
 .lk-final p { color: #f3e8c8; max-width: 52ch; margin: 0 auto 28px; }
 .lk-final__note { margin-top: 22px; font-size: 0.85rem; color: #e9dcb8; }
 
-/* Footer */
+/* Quorum lock (final CTA): three member keys fall in step; the shackle
+   swings open only once the second approval lands, then the block-delay
+   counts down. The lock is the motion — no generic expanding card. */
+.lk-quorum { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 26px; }
+.lk-quorum__lock { width: 120px; height: 120px; }
+.lk-quorum__keys { display: flex; gap: 10px; }
+.lk-quorum__key { display: inline-flex; align-items: center; gap: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: 0.04em; color: #b8b09c; border: 1px solid #55503f; border-radius: 999px; padding: 5px 11px; transition: color 0.4s var(--lk-ease), border-color 0.4s var(--lk-ease), background 0.4s var(--lk-ease); }
+.lk-quorum__key.is-on { color: #16130e; background: var(--lk-brass-soft); border-color: var(--lk-brass-soft); }
+.lk-quorum__state { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: #e9dcb8; min-height: 20px; }
+
 .lk-footer { border-top: 1px solid var(--lk-line); padding: 48px 0 64px; background: var(--lk-surface); }
 .lk-footer__grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 32px; }
 @media (max-width: 900px) { .lk-footer__grid { grid-template-columns: 1fr; } }
@@ -287,12 +303,6 @@ body {
 .lk-audit__row:last-child { border-bottom: 0; }
 .lk-skel { background: linear-gradient(90deg, #ece6d6 25%, #f5f1e8 50%, #ece6d6 75%); background-size: 200% 100%; animation: lk-shimmer 1.4s infinite; border-radius: 8px; }
 @keyframes lk-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-
-.lk-cursor {
-  position: fixed; z-index: 80; width: 26px; height: 26px; margin: -13px 0 0 -13px;
-  border: 1.5px solid var(--lk-brass); border-radius: 50%; pointer-events: none;
-}
-.lk-cursor.is-dark { border-color: #e9dcb8; }
 
 @media (prefers-reduced-motion: reduce) {
   .lk-marquee__track { animation: none; flex-wrap: wrap; width: auto; }

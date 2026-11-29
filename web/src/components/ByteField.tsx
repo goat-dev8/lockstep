@@ -161,7 +161,7 @@ export function ByteField({ bytes, scrollProgress }: {
 
   return (
     <div>
-      <div ref={wrapRef} style={{ position: 'relative', height: 340, cursor: 'crosshair' }}>
+      <div ref={wrapRef} style={{ position: 'relative', height: 340 }}>
         <canvas ref={canvasRef} aria-hidden style={{ width: '100%', height: '100%', display: 'block' }} />
       </div>
       <p className="lk-byteprobe" aria-live="polite">{probe}</p>

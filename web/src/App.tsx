@@ -2,7 +2,6 @@ import { MotionConfig } from 'framer-motion';
 import Lenis from 'lenis';
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Cursor } from './components/bits';
 import AppPage from './pages/AppPage';
 import Landing from './pages/Landing';
 
@@ -19,7 +18,6 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <Cursor />
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/app" element={<AppPage />} />
