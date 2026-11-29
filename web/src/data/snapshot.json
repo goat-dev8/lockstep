@@ -1,8 +1,8 @@
 {
-  "capturedAt": "2026-11-29T04:48:32.978+02:00",
+  "capturedAt": "2026-11-29T05:29:54+02:00",
   "chainId": 9800,
   "rpc": "https://evm-testnet.qore.host",
-  "liveBlock": 10945286,
+  "liveBlock": 10946988,
   "chainIdHex": "0x2648",
   "pqcParams": {
     "pqc_primary": true,
@@ -24,8 +24,12 @@
     "note": "Deterministic SHA-256 counter-mode test vector over the approval domain. Not a live signature."
   },
   "contract": {
-    "deployed": false,
-    "address": null,
-    "note": "LockstepVault not deployed yet. Dashboard demo data is ILLUSTRATION until a contract address is set here."
+    "deployed": true,
+    "address": "0x207b05a55f740b238c649a9aa799b792536d046a",
+    "deployTx": "0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165",
+    "deployBlock": 10946013,
+    "ethGetCodeBytes": 7950,
+    "sourceCommit": "ad9143c",
+    "note": "LockstepVault LIVE on Diana since 29 Nov 2026, verified by eth_getCode (7,950 bytes) and deploy receipt (status 1, block 10946013, gasUsed 1,772,560). Source pinned to commit ad9143c; the current source (2807a81) differs (7,973 bytes) and needs a redeploy before it can be presented as deployed. No createSecret/approve/veto/release tx exists on the vault yet \u2014 dashboard demo data stays ILLUSTRATION until live-test.mjs runs."
   }
 }
