@@ -98,7 +98,11 @@ No release is filmed before it happens.
 
 ## Probe results
 
-### Foundry tests — 20/20 PASS (29 Nov 2026)
+### Foundry tests — 20/20 PASS at probe time (29 Nov 2026); 26/26 now
+
+Note: the 20/20 below is the probe-time result. Commit `2807a81` later
+added 6 attack tests (zero secretId/requester guards, nonexistent-request
+reverts); the current suite is **26/26** (re-run 29 Nov 2026).
 - `contracts/LockstepVault.sol` + `contracts/test/LockstepVault.t.sol`,
   Foundry 1.10.1, `forge test --match-contract LockstepVaultTest`.
 - Every signature is a REAL ML-DSA-87 signature (node + qorechain pqc
@@ -222,11 +226,66 @@ No release is filmed before it happens.
 - EVM `eth_chainId` → `0x2648` (9800). Latest Cosmos height at probe time:
   10,939,810, chain `qorechain-diana`.
 
+## Deployment — LIVE (29 Nov 2026)
+
+**The funding gate is closed: `LockstepVault` is deployed on Diana.**
+The deploy did not use the faucet-blocked throwaway deployer in
+`probes/npm/accounts.json`; it used the funded seed-derived owner account
+(`0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48`, the same account that
+deployed the other two EVM contracts in this workspace), via the
+one-off deploy script that read the seed from
+`~/workspace/user/files/env.txt` into memory only (script deleted after
+the run; no secret was written anywhere).
+
+| Field | Value |
+|---|---|
+| Contract | `LockstepVault` (`contracts/LockstepVault.sol`) |
+| Address | `0x207b05a55f740b238c649a9aa799b792536d046a` |
+| Deploy tx | `0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165` |
+| Deploy block | 10946013 |
+| Receipt gasUsed | 1,772,560 (gas limit 2,127,072 — estimate × 1.2) |
+| `eth_getCode` | 7,950 bytes at the address (verified by direct RPC read after deploy; the full runtime code was also compared against a fresh build — see below) |
+| Deployer | `0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48` |
+| Source pinned to | commit `ad9143c` — the HEAD at deploy time. The deployed runtime bytecode matches a fresh build of that commit's `contracts/LockstepVault.sol` exactly (7,950 bytes) |
+| Machine record | `probes/npm/deployment.json` (gitignored by repo convention — the committed evidence is this section + the README) |
+| Explorer | https://explore.qore.network/tx/0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165 |
+
+**Caveat (honest):** commit `2807a81` ("Security audit:
+request-existence check by id range, zero secretId/requester guards + 6
+attack tests"), landed AFTER this deploy, changes `LockstepVault.sol`.
+A fresh build of the current source is 7,973 bytes — NOT what is
+deployed. If the current source is adopted, `LockstepVault` must be
+redeployed and this section updated; do not present the new source as the
+deployed code. The current Foundry suite is 26/26 (was 20/20 at deploy
+time) for the same reason.
+
+**EVM window (needed for the deploy):** the live window at deploy time
+had only 396,965 uqor remaining and this deploy needs ~542,404 uqor, so
+a fresh unscoped window was opened for the owner account first (tx
+`E56E3884C05614DA88E043B6965AA6B42CFF81B99AAC307899A22F9952300712`,
+height 10945996, expiry height 10953196, max 10,000,000 uqor, 50 txs).
+It REPLACED the previous window (opened 10941311). It is unscoped
+(`allowedTargets: []`), so other work using the owner account keeps
+working under the new window with a fresh budget — but any agent that
+recorded the old window's expiry/remaining budget must re-read it.
+After this deploy (plus a second small contract deploy): used 653,554
+uqor, remaining 9,346,446 uqor, 48 txs (read live at that point).
+
+**What is still NOT live:** no `createSecret` / approve / veto / release
+tx exists yet on the deployed vault — the live-test run
+(`live-test.mjs`, member windows + approve/veto/release) still needs the
+funded member accounts from `probes/npm/accounts.json` (or equivalent
+funded members) and has not been run. The Foundry tests (26/26 now; 20/20 at probe time) and the
+CLI tests are the only green runs so far. Do not claim live vault
+transactions until `live-test.mjs` produces them.
+
 ## Numbers that are NOT yet live (honesty)
 - "0 of 289 entries use the native multisig": source file is not in this
   workspace — do NOT repeat the number in the repo/README until re-counted
   from a census present in the workspace.
-- No P0.1–P0.4 tx hashes exist yet. No contract address exists yet.
+- No P0.1–P0.4 tx hashes exist yet. The contract IS now deployed (see
+  "Deployment — LIVE" above); what is still missing is any live
+  `createSecret` / approve / veto / release tx on it.
 - Foundry tests use a mock precompile that accepts only triples actually
   signed with real ML-DSA-87 keys (see `contracts/test/MockPQC.sol`) —
   the mock does NOT verify ML-DSA itself; the live Diana tests are the real
