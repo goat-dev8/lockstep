@@ -10,7 +10,7 @@ const AppPage = lazy(() => import('./pages/AppPage'));
 export default function App() {
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.search.includes('nolenis')) return;
-    const lenis = new Lenis({ lerp: 0.1, anchors: { offset: -110 } });
+    const lenis = new Lenis({ lerp: 0.1, anchors: { offset: 0 } });
     let r = 0;
     const raf = (t: number) => { lenis.raf(t); r = requestAnimationFrame(raf); };
     r = requestAnimationFrame(raf);

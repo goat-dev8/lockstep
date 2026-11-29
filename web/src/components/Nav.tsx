@@ -1,9 +1,9 @@
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const LINKS: readonly [string, string][] = [
-  ['How it works', '#story'],
+  ['The ritual', '#mechanism'],
   ['Why it holds', '#shatter'],
   ['Proof', '#proof'],
   ['Verify', '#verify'],
@@ -22,13 +22,8 @@ export function LockMark({ size = 30 }: { size?: number }) {
 }
 
 export function Nav() {
-  const { scrollY } = useScroll();
-  const [pill, setPill] = useState(false);
-  const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
-  const lastY = useRef(0);
-  const upAccum = useRef(0);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -65,25 +60,11 @@ export function Nav() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open ]);
-  useMotionValueEvent(scrollY, 'change', (y) => {
-    setPill(y > 40);
-    /* Hide the pill while scrolling down so it never covers content; it
-       comes back only after a real upward scroll (30px+ accumulated).
-       Hiding is positional (any downward move past 400px), so no amount
-       of smooth-scroll settle jitter can ever flip it back on. */
-    const dy = y - lastY.current;
-    lastY.current = y;
-    if (dy > 0) {
-      upAccum.current = 0;
-      if (y > 400) setHidden(true);
-    } else if (dy < 0) {
-      upAccum.current += -dy;
-      if (upAccum.current > 30) setHidden(false);
-    }
-  });
   return (
     <>
-      <motion.header className={`lk-nav ${pill ? 'is-pill' : ''} ${hidden ? 'is-hidden' : ''}`}>
+      {/* The header is deliberately NOT sticky: it sits at the top of the
+          page and scrolls away, so it can never cover content. */}
+      <header className="lk-nav">
         <Link to="/" className="lk-nav__brand"><LockMark />Lockstep</Link>
         <nav className="lk-nav__links" aria-label="Sections">
           {LINKS.map(([label, href]) => (
@@ -95,7 +76,7 @@ export function Nav() {
           <Link className="lk-btn lk-btn--primary lk-btn--sm" to="/app"><span>Open the app</span><span className="lk-btn__arrow">→</span></Link>
           <button ref={menuBtnRef} className="lk-nav__menu" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}><i /><i /></button>
         </div>
-      </motion.header>
+      </header>
       <AnimatePresence>
         {open && (
           <motion.div className="lk-sheet" ref={sheetRef}

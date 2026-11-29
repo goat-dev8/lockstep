@@ -2,18 +2,16 @@ import { motion, useMotionValueEvent, useScroll, useTransform } from 'framer-mot
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Count, Rise, Tag, type TagKind } from '../components/bits';
-import { ByteField } from '../components/ByteField';
-import { Lattice } from '../components/Lattice';
 import { Nav } from '../components/Nav';
+import { VaultDoor } from '../components/VaultDoor';
 import { ExpandingCta, SvgCheck } from '../components/sections';
 import { fetchPqcParams, snapshot, useChainHeight } from '../lib/live';
-import { SIGNATURE_FIXTURE_HEX, SIGNATURE_FIXTURE_SHA256 } from '../data/signatureFixture';
+import { SIGNATURE_FIXTURE_SHA256 } from '../data/signatureFixture';
 
 /* Below-fold sections load on demand, not in the first paint. */
 const Story = lazy(() => import('../components/Story').then((m) => ({ default: m.Story })));
 const Mechanism = lazy(() => import('../components/Mechanism').then((m) => ({ default: m.Mechanism })));
 
-const BYTES = new Uint8Array(SIGNATURE_FIXTURE_HEX.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
 const EXPLORER = 'https://explore.qore.network';
 
 const STORY_STEPS: [string, string][] = [
@@ -191,47 +189,14 @@ const FAQ: [string, string][] = [
 
 export default function Landing() {
   const chain = useChainHeight();
-  const heroRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
 
   return (
     <div id="top">
       <Nav />
       <main id="main">
-      {/* 1 — Artefact hero */}
-      <section className="lk-hero" ref={heroRef}>
-        <Lattice variant="paper" />
-        <div className="lk-wrap lk-hero__grid" style={{ position: 'relative' }}>
-          <div>
-            <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${snapshot.capturedAt}; upgraded to Live when the chain answers`} />
-            <Rise as="h1" className="lk-display" text="No one person can open it." />
-            <p className="lk-lead">
-              Lockstep seals a company secret into shares. Two of three members must approve on chain, then wait out a delay any one of them can stop with a veto.
-            </p>
-            <div className="lk-hero__ctas">
-              <Link to="/app" className="lk-btn lk-btn--primary"><span>Open the app</span><span className="lk-btn__arrow">→</span></Link>
-              <a href="#story" className="lk-btn lk-btn--ghost"><span>Read how it works</span></a>
-            </div>
-            <div className="lk-hero__status">
-              <span><Tag kind={chain.source === 'live' ? 'LIVE' : 'SNAPSHOT'} title={chain.source === 'live' ? 'Read from evm-testnet.qore.host on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} /></span>
-              <span className="lk-nums">Diana block <b>{chain.block.toLocaleString('en-US')}</b></span>
-              <span>·</span><span>chain 9800 · testnet only</span>
-            </div>
-            <p className="lk-small lk-muted" style={{ marginTop: 14 }}>
-              Accepted risks, stated up front: k colluding members can release; one member can veto. The demo secret is a sandbox credential — not real.
-            </p>
-          </div>
-          <div className="lk-lockcard">
-            <ByteField bytes={BYTES} scrollProgress={scrollYProgress} />
-            <div className="lk-lockcard__foot">
-              <span>4,627 fixture bytes in the shape of a lock <Tag kind="RECORDED" title="Deterministic test-vector bytes in the repo (src/data/signatureFixture.ts). Not a live signature." /></span>
-              <span className="lk-mono">sha256 {SIGNATURE_FIXTURE_SHA256.slice(0, 12)}…</span>
-            </div>
-            <div className="lk-stepbeat" aria-hidden><i /><i /><i /><span>M1 · M2 · M3 — in step</span></div>
-          </div>
-        </div>
-      </section>
+      {/* 1 — The vault door: a pinned dial of three locks that opens with scroll */}
+      <VaultDoor chain={chain} />
 
       {/* 2 — k-of-n steps first: the mechanism, drawn in one line */}
       <Suspense fallback={<div style={{ minHeight: 480 }} aria-hidden />}>
