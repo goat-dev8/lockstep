@@ -1,4 +1,30 @@
 import { motion, useReducedMotion } from 'framer-motion';
+import type { ReactNode } from 'react';
+
+/**
+ * FactRows — the dashboard's one row system (dashboard fix, Nov 2026).
+ *
+ * Every verification fact renders as one row: label → value → status chip
+ * in a fixed right column. Tags never sit mid-sentence, so a chip can no
+ * longer strand a "(" or "—" on a line of its own, and no fact hides
+ * inside a prose paragraph. Values wrap (overflow-wrap: anywhere) and the
+ * status column holds one chip; a row with no status renders no column.
+ */
+export type FactRow = { label: string; value: ReactNode; status?: ReactNode };
+
+export function FactRows({ rows, label }: { rows: FactRow[]; label?: string }) {
+  return (
+    <dl className="lk-facts" aria-label={label}>
+      {rows.map((r) => (
+        <div className="lk-facts__row" key={r.label}>
+          <dt className="lk-facts__label">{r.label}</dt>
+          <dd className="lk-facts__value">{r.value}</dd>
+          {r.status ? <dd className="lk-facts__status">{r.status}</dd> : null}
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /**
  * Count — renders the real figure from the first paint, always.

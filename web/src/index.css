@@ -498,6 +498,27 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-footer a { display: block; color: var(--lk-ink-soft); text-decoration: none; padding: 6px 0; font-size: 0.95rem; }
 .lk-footer a:hover { color: var(--lk-ink); }
 
+/* Fact rows — the dashboard's one row system (dashboard fix, Nov 2026).
+   label → value → status chip in a fixed right column. Values wrap and
+   never leave their card; chips never sit mid-sentence, so no "(" or "—"
+   can strand on a line of its own. text-wrap: pretty keeps the last line
+   of a short value from being a lone word or punctuation mark. */
+.lk-facts { margin: 12px 0 0; }
+.lk-facts__row { display: grid; grid-template-columns: minmax(104px, 168px) minmax(0, 1fr) auto; gap: 6px 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--lk-line); }
+.lk-facts__row:last-child { border-bottom: 0; }
+.lk-facts__label { font-size: 0.85rem; color: var(--lk-muted); }
+.lk-facts__value { min-width: 0; overflow-wrap: anywhere; font-size: 0.98rem; text-wrap: pretty; }
+.lk-facts__status { text-align: right; }
+.lk-facts__status .lk-tag, .lk-facts__status .lk-pill { white-space: nowrap; }
+@media (max-width: 640px) { .lk-facts__row { grid-template-columns: minmax(88px, 118px) minmax(0, 1fr) auto; gap: 4px 10px; padding: 9px 0; } }
+/* Panel head: title left, status chip right — one layout in every panel. */
+.lk-panel__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+.lk-panel__head h2 { margin-bottom: 0; }
+/* Panel lead: at most one short line under the heading — it answers what
+   this panel is and what to do next, nothing more. */
+.lk-panel__lead { font-size: 0.95rem; color: var(--lk-muted); margin-top: 6px; max-width: 62ch; text-wrap: pretty; }
+.lk-panel p, .lk-notice { text-wrap: pretty; overflow-wrap: break-word; }
+
 /* App dashboard */
 .lk-app { padding: 120px 0 80px; min-height: 100dvh; }
 .lk-app__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 8px; }
