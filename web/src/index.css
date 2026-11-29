@@ -97,6 +97,13 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 }
 .lk-btn:hover::before { transform: translateY(0); }
 .lk-btn:focus-visible { outline: 3px solid var(--lk-brass); outline-offset: 2px; }
+/* Disabled buttons must LOOK disabled: before this they rendered in the
+   same gold/ghost colours as live buttons, so a click did nothing with
+   no visible reason. Dimmed, flat (no hover fill), not-allowed cursor. */
+.lk-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.lk-btn:disabled::before { transform: translateY(101%); }
+.lk-btn:disabled:hover::before { transform: translateY(101%); }
+.lk-btn:disabled:hover .lk-btn__arrow { transform: none; }
 .lk-btn--primary { background: var(--lk-brass); color: #fff8e6; }
 .lk-btn--primary::before { background: var(--lk-brass-deep); }
 .lk-btn--ghost { border-color: var(--lk-ink); color: var(--lk-ink); background: transparent; }
@@ -418,6 +425,15 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
    .lk-tablewrap get the min-width. */
 .lk-tablewrap { overflow-x: auto; margin-top: 32px; -webkit-overflow-scrolling: touch; }
 .lk-tablewrap .lk-table { margin-top: 0; min-width: 640px; }
+/* Mobile scroll hint for the live vault table: on a 390px phone only
+   3 of 7 columns are visible and nothing signals the rest. The hint
+   below the table shows only on narrow screens, and the wrap fades its
+   right edge so the hidden columns are visibly there. */
+.lk-tablehint { display: none; }
+@media (max-width: 640px) {
+  .lk-tablehint { display: block; margin-top: 10px; }
+  .lk-tablewrap { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%); mask-image: linear-gradient(to right, #000 88%, transparent 100%); }
+}
 /* Long button labels must never force the page wider than the phone: on
    narrow screens panel buttons wrap to two lines instead of overflowing.
    Scoped to .lk-panel so the fixed nav CTA keeps its single line. */

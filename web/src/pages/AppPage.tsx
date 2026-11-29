@@ -520,6 +520,7 @@ export default function AppPage() {
                   </tbody>
                 </table>
                 </div>
+                <p className="lk-small lk-tablehint">On a phone this table scrolls sideways — swipe → to see the expiry, release and requester columns.</p>
                 {Object.entries(vaultLive.data.secrets).map(([id, s]) => (
                   <FactRows key={id} label={`Secret ${id.slice(0, 10)}`} rows={[
                     { label: 'Secret', value: <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{id.slice(0, 18)}…</span> },

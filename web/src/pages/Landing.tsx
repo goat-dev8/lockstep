@@ -99,6 +99,7 @@ function Shatter() {
                 <motion.span key={i} style={transforms[i]}>{c}</motion.span>
               ))}
             </motion.div>
+            <p className="lk-small" style={{ marginTop: 12, color: '#8a8371' }}>Example value — a made-up hex string, not a real secret.</p>
           </div>
           <div className="lk-shatter__card lk-shatter__card--new">
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
