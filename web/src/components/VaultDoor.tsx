@@ -159,7 +159,10 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
         <Lattice variant="dark" />
         <div className="lk-vault__hero">
           <div className="lk-vault__copy" style={{ position: 'relative' }}>
-            <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${snapshot.capturedAt}; upgraded to Live when the chain answers`} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${snapshot.capturedAt}; upgraded to Live when the chain answers`} />
+              <span className="lk-small" style={{ color: '#b8b09c' }}>Recorded snapshot — the vault facts on this page were captured 29 Nov 2026; the Diana block height below updates live when the chain answers.</span>
+            </div>
             <h1 className="lk-display">No one person can open it.</h1>
             <p className="lk-lead">
               Lockstep seals a company secret into shares. Two of three members must approve on chain, then wait out a delay any one of them can stop with a veto.

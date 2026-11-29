@@ -298,7 +298,7 @@ export default function AppPage() {
             <b>Sandbox — not real.</b> The demo secret is a sandbox credential, not a production one.
             <FactRows label="Sandbox notice" rows={[
               { label: 'Vault', value: (<span><a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address.slice(0, 10)}…</a>{' · '}block {VAULT.deployBlock.toLocaleString('en-US')}</span>), status: <Tag kind="LIVE" title="Deployed, verified by eth_getCode; live requests exist on it — see Live vault state below" /> },
-              { label: 'Live data', value: 'Chain height, live vault state and membership — read on this visit.', status: <Tag kind="LIVE" title="nextRequestId, getRequest and getSecret, read from evm-testnet.qore.host on this visit" /> },
+              { label: 'Live data', value: 'Chain height and live vault state — read on this visit. Membership reads once a wallet is connected.', status: <Tag kind="LIVE" title="nextRequestId, getRequest and getSecret, read from evm-testnet.qore.host on this visit" /> },
               { label: 'Walkthrough', value: 'Staged demo below. Its delay is 10 blocks, the same as the live secret’s delay.', status: <Tag kind="ILLUSTRATION" title="Walkthrough data. It is not the live secret." /> },
             ]} />
           </div>
@@ -308,7 +308,7 @@ export default function AppPage() {
             <h2>Check it in one minute</h2>
             <p className="lk-panel__lead">Read-only — nothing here signs or sends. The real actions are below.</p>
             <ol style={{ marginTop: 12, paddingLeft: 22, display: 'grid', gap: 8 }}>
-              <li><b>1 · Connect QoreX</b> — <a href="#wallet" style={{ color: 'var(--lk-brass-deep)' }}>Connect wallet</a> below.</li>
+              <li><b>1 · Connect QoreX</b> — <a href="#wallet" style={{ color: 'var(--lk-brass-deep)' }}>Connect wallet</a> below. Connecting asks the wallet once and reveals only your public address.</li>
               <li><b>2 · See the live vault state</b> — <a href="#live-vault" style={{ color: 'var(--lk-brass-deep)' }}>Live vault state</a>: every request on chain.</li>
               <li><b>3 · Check my membership</b> — <a href="#my-membership" style={{ color: 'var(--lk-brass-deep)' }}>My membership</a>: member index and approvals.</li>
               <li><b>4 · Do something real</b> — <a href="#vault-actions" style={{ color: 'var(--lk-brass-deep)' }}>Vault actions</a>: create a secret, open a request, release it — and approve or veto with QoreX below that.</li>
@@ -345,7 +345,7 @@ export default function AppPage() {
           <section className="lk-panel" id="wallet" aria-label="Connect wallet">
             <div className="lk-panel__head">
               <h2>Connect wallet</h2>
-              {address ? <Tag kind="LIVE" title="Address and chain read from the connected wallet on this visit; key status read live from the PQC precompile." /> : <Tag kind="ILLUSTRATION" title="No wallet is connected yet, so nothing here is chain data." />}
+              {address ? <Tag kind="LIVE" title="Address and chain read from the connected wallet on this visit; key status read live from the PQC precompile." /> : null}
             </div>
             <p className="lk-panel__lead"><b>This panel never asks for your keys.</b> The actions below send real transactions from your connected wallet — create, request, approve, veto and release all run from this page.</p>
             <FactRows label="Wallet facts" rows={[
@@ -552,7 +552,7 @@ export default function AppPage() {
           <section className="lk-panel" id="my-membership" aria-label="My membership">
             <div className="lk-panel__head">
               <h2>My membership</h2>
-              {address && membership ? <Tag kind="LIVE" title="Member index and hasApproved read from the vault with eth_call on this visit." /> : <Tag kind="ILLUSTRATION" title="Connect a wallet to see whether this address is a vault member." />}
+              {address && membership ? <Tag kind="LIVE" title="Member index and hasApproved read from the vault with eth_call on this visit." /> : null}
             </div>
             <p className="lk-panel__lead">Member index and approvals on chain. To approve or veto, use the QoreX panel below — QoreX signs, this page broadcasts.</p>
             {!address && (
