@@ -28,13 +28,15 @@ import { useState } from 'react';
 import { FactRows, Tag } from './bits';
 import { VAULT } from '../lib/live';
 import {
-  buildCardData,
   describePqcIneligibility,
   fetchApproveMessageData,
   fetchCardMessageData,
   fetchMyCard,
+  fetchResealMessageData,
+  fetchVetoMessageData,
   requestSignArbitrary,
   SIGN_ARBITRARY_GATE,
+  type Eip1193Provider,
   type MemberCard,
   type MyMembership,
   type NativeLaneStatus,
@@ -79,11 +81,18 @@ export function B4Panels({
   membership,
   nativeLane,
   pqc,
+  provider,
+  onDiana,
 }: {
   address: string | null;
   membership: MyMembership[] | null;
   nativeLane: NativeLaneStatus;
   pqc: PqcKeyStatus | null;
+  /** The connected wallet's provider — the broadcaster. QoreX signs; this
+      provider sends the transaction (and pays the gas). Without it the
+      signed bytes can only go out through the CLI fallback below. */
+  provider: Eip1193Provider | null;
+  onDiana: boolean;
 }) {
   /* --- browser identity (Pattern C), memory only --- */
   const [identity, setIdentity] = useState<BrowserIdentity | null>(null);
@@ -97,9 +106,20 @@ export function B4Panels({
   const [signBusy, setSignBusy] = useState(false);
   const [signNote, setSignNote] = useState<string | null>(null);
   const [signError, setSignError] = useState<string | null>(null);
-  const [relayerCommand, setRelayerCommand] = useState<string | null>(null);
+  /* A QoreX signature waiting to go on chain: the full calldata plus the
+     CLI fallback for anyone whose wallet cannot broadcast. The old flow
+     showed ONLY the CLI command — which reads the deployer's seed from disk
+     and no stranger could run — so a signature dead-ended here. */
+  const [pendingBroadcast, setPendingBroadcast] = useState<{ label: string; data: string; cliCommand: string } | null>(null);
+  const [broadcastBusy, setBroadcastBusy] = useState(false);
+  const [broadcastNote, setBroadcastNote] = useState<string | null>(null);
+  const [broadcastError, setBroadcastError] = useState<string | null>(null);
   const [card, setCard] = useState<MemberCard | null>(null);
   const [cardNote, setCardNote] = useState<string | null>(null);
+
+  /* --- QoreX veto / re-seal (requests in DELAY) --- */
+  const [resealRequestId, setResealRequestId] = useState('');
+  const [resealEnvelopeHash, setResealEnvelopeHash] = useState('');
 
   /* --- Pattern C live actions --- */
   const [cVault, setCVault] = useState(VAULT.address);
@@ -189,19 +209,46 @@ export function B4Panels({
     }
   }
 
+  async function doBroadcastPending() {
+    if (!pendingBroadcast || !provider || !address) return;
+    setBroadcastBusy(true);
+    setBroadcastError(null);
+    setBroadcastNote(null);
+    try {
+      const { sendVaultTx } = await loadBrowserWallet();
+      const { txHash, blockNumber } = await sendVaultTx(provider, address, VAULT.address, pendingBroadcast.data);
+      setBroadcastNote(`${pendingBroadcast.label} is on chain: tx ${txHash} · block ${blockNumber}.`);
+      setPendingBroadcast(null);
+      setSignNote(null);
+    } catch (e) {
+      setBroadcastError(
+        e instanceof Error
+          ? `${e.message} — the connected wallet refused or could not send. The CLI fallback below still works if you have the repo and a funded relayer key.`
+          : 'Broadcast failed.',
+      );
+    } finally {
+      setBroadcastBusy(false);
+    }
+  }
+
   async function doSignCard() {
     if (!address || !identity || !kemHash) return;
     setSignBusy(true);
     setSignError(null);
     setSignNote(null);
-    setRelayerCommand(null);
+    setPendingBroadcast(null);
     try {
       const dataHex = await fetchCardMessageData(address, kemHash);
       const data = getBytes(dataHex);
       const res = await requestSignArbitrary(address, data);
       if (res.status === 'signed') {
-        setSignNote('QoreX signed your card. It is NOT on chain yet — a relayer must broadcast it (command below).');
-        setRelayerCommand(`node relay-vault.mjs registerCard ${VAULT.address} ${address} ${kemHash} ${res.signatureHex}`);
+        const { encodeVaultCall } = await loadBrowserWallet();
+        setSignNote('QoreX signed your card. Broadcast it below — your connected wallet sends the transaction and pays the gas.');
+        setPendingBroadcast({
+          label: 'Register card',
+          data: encodeVaultCall('registerCard', [address, kemHash, res.signatureHex]),
+          cliCommand: `node relay-vault.mjs registerCard ${VAULT.address} ${address} ${kemHash} ${res.signatureHex}`,
+        });
       } else {
         setSignError(res.message);
       }
@@ -217,7 +264,7 @@ export function B4Panels({
     setSignBusy(true);
     setSignError(null);
     setSignNote(null);
-    setRelayerCommand(null);
+    setPendingBroadcast(null);
     try {
       // No signature is attempted for an approval this account cannot make
       // (T-2): the vault enforces the same checks on chain, so the page
@@ -246,15 +293,126 @@ export function B4Panels({
       const data = getBytes(dataHex);
       const res = await requestSignArbitrary(address, data);
       if (res.status === 'signed') {
-        setSignNote(`QoreX signed approval for request #${requestId}. It is NOT on chain yet — a relayer must broadcast it (command below).`);
-        setRelayerCommand(
-          `node relay-vault.mjs approve ${VAULT.address} ${requestId} ${mine.memberIndex} ${res.signatureHex}`,
-        );
+        const { encodeVaultCall } = await loadBrowserWallet();
+        setSignNote(`QoreX signed approval for request #${requestId}. Broadcast it below — your connected wallet sends the transaction and pays the gas (~750,000 gas).`);
+        setPendingBroadcast({
+          label: `Approve request #${requestId}`,
+          data: encodeVaultCall('approve', [requestId, mine.memberIndex, res.signatureHex]),
+          cliCommand: `node relay-vault.mjs approve ${VAULT.address} ${requestId} ${mine.memberIndex} ${res.signatureHex}`,
+        });
       } else {
         setSignError(res.message);
       }
     } catch (e) {
       setSignError(e instanceof Error ? e.message : 'Could not build the approval message.');
+    } finally {
+      setSignBusy(false);
+    }
+  }
+
+  /** Veto with QoreX — the headline safety valve, now a button. A veto only
+      counts while the request is in DELAY; any one member may cast it. */
+  async function doVetoWithQorex(requestId: number) {
+    if (!address) return;
+    setSignBusy(true);
+    setSignError(null);
+    setSignNote(null);
+    setPendingBroadcast(null);
+    try {
+      const mine = (membership ?? []).find((m) => m.inDelay.some((p) => p.id === requestId));
+      if (!mine || !mine.isMember || mine.memberIndex === null) {
+        setSignError(
+          `This address is not a member of the secret behind request #${requestId}, so it cannot veto it. No signature was attempted.`,
+        );
+        return;
+      }
+      if (!pqc) {
+        setSignError('The live key status for this address has not loaded yet. Wait for the key status above to load, then try again.');
+        return;
+      }
+      if (!pqc.eligible) {
+        setSignError(
+          `This address cannot veto on chain yet: ${describePqcIneligibility(pqc)}. The vault enforces the same check and would refuse the veto. No signature was attempted.`,
+        );
+        return;
+      }
+      const dataHex = await fetchVetoMessageData(requestId);
+      const data = getBytes(dataHex);
+      const res = await requestSignArbitrary(address, data);
+      if (res.status === 'signed') {
+        const { encodeVaultCall } = await loadBrowserWallet();
+        setSignNote(`QoreX signed a veto for request #${requestId}. Broadcast it below — a veto ends the request the moment it lands.`);
+        setPendingBroadcast({
+          label: `Veto request #${requestId}`,
+          data: encodeVaultCall('veto', [requestId, mine.memberIndex, res.signatureHex]),
+          cliCommand: `node relay-vault.mjs veto ${VAULT.address} ${requestId} ${mine.memberIndex} ${res.signatureHex}`,
+        });
+      } else {
+        setSignError(res.message);
+      }
+    } catch (e) {
+      setSignError(e instanceof Error ? e.message : 'Could not build the veto message.');
+    } finally {
+      setSignBusy(false);
+    }
+  }
+
+  /** Re-seal with QoreX — only a member who approved this request may
+      commit their re-sealed envelope hash, once. The envelope itself is
+      built off chain (CLI reseal step); this page only signs its hash. */
+  async function doResealWithQorex() {
+    if (!address) return;
+    const requestId = Number(resealRequestId);
+    const envelopeHash = resealEnvelopeHash.trim();
+    if (!Number.isInteger(requestId) || requestId < 0) {
+      setSignError('Enter the request id to re-seal (a whole number).');
+      return;
+    }
+    if (!/^0x[0-9a-fA-F]{64}$/.test(envelopeHash)) {
+      setSignError('Enter the envelope hash as 0x followed by 64 hex characters (keccak of the re-sealed envelope).');
+      return;
+    }
+    setSignBusy(true);
+    setSignError(null);
+    setSignNote(null);
+    setPendingBroadcast(null);
+    try {
+      const mine = (membership ?? []).find(
+        (m) => m.inDelay.some((p) => p.id === requestId && p.hasApproved),
+      );
+      if (!mine || !mine.isMember || mine.memberIndex === null) {
+        setSignError(
+          `This address has not approved request #${requestId}, so it cannot re-seal it. Only an approver of that request may commit a re-sealed envelope. No signature was attempted.`,
+        );
+        return;
+      }
+      if (!pqc?.eligible) {
+        setSignError(
+          `This address cannot re-seal on chain yet: ${pqc ? describePqcIneligibility(pqc) : 'the live key status has not loaded yet'}. No signature was attempted.`,
+        );
+        return;
+      }
+      const inDelay = mine.inDelay.find((p) => p.id === requestId);
+      if (inDelay?.hasResealed) {
+        setSignError(`This address already re-sealed request #${requestId} — the vault accepts one re-seal per member.`);
+        return;
+      }
+      const dataHex = await fetchResealMessageData(requestId, mine.memberIndex, envelopeHash);
+      const data = getBytes(dataHex);
+      const res = await requestSignArbitrary(address, data);
+      if (res.status === 'signed') {
+        const { encodeVaultCall } = await loadBrowserWallet();
+        setSignNote(`QoreX signed the re-seal for request #${requestId}. Broadcast it below.`);
+        setPendingBroadcast({
+          label: `Re-seal request #${requestId}`,
+          data: encodeVaultCall('resealCommit', [requestId, mine.memberIndex, envelopeHash, res.signatureHex]),
+          cliCommand: `node relay-vault.mjs reseal ${VAULT.address} ${requestId} ${mine.memberIndex} ${envelopeHash} ${res.signatureHex}`,
+        });
+      } else {
+        setSignError(res.message);
+      }
+    } catch (e) {
+      setSignError(e instanceof Error ? e.message : 'Could not build the re-seal message.');
     } finally {
       setSignBusy(false);
     }
@@ -343,6 +501,9 @@ export function B4Panels({
   const myPending = (membership ?? []).flatMap((m) =>
     m.pending.filter((p) => m.isMember && !p.hasApproved).map((p) => ({ ...p, memberIndex: m.memberIndex! })),
   );
+  const myInDelay = (membership ?? []).flatMap((m) =>
+    m.inDelay.filter((p) => m.isMember).map((p) => ({ ...p, memberIndex: m.memberIndex! })),
+  );
 
   return (
     <>
@@ -354,7 +515,7 @@ export function B4Panels({
         </div>
         <FactRows label="Member card facts" rows={[
           { label: 'Card', value: 'QoreX refuses KEM registration from sites, so the page makes the ML-KEM-1024 key and QoreX signs the card. The vault stores it only after pqcVerify + proof of possession.' },
-          { label: 'Approvals', value: 'QoreX signs, a relayer broadcasts. Only valid ML-DSA-87 signatures count.' },
+          { label: 'Approvals', value: 'QoreX signs; this page broadcasts with your connected wallet. Only valid ML-DSA-87 signatures count.' },
           { label: 'Signature', value: 'Hybrid object — the vault verifies the ML-DSA-87 half (4,627 bytes), not the 64-byte classical half. A coin-60 account can sign it too, with a registered ML-DSA-87 key.' },
         ]} />
         <FactRows label="Native lane" rows={[
@@ -374,7 +535,7 @@ export function B4Panels({
         {address && pqc && !pqc.eligible && (
           <p className="lk-small lk-muted" style={{ marginTop: 8 }}>
             Key status: {describePqcIneligibility(pqc)} — so the vault will refuse to register this card on chain until that is fixed.
-            QoreX can still sign (the signature is real), but the relayer step will fail until then.
+            QoreX can still sign (the signature is real), but the broadcast will fail until then.
           </p>
         )}
         {cardNote && <p className="lk-small" style={{ marginTop: 8 }}>{cardNote}</p>}
@@ -383,7 +544,7 @@ export function B4Panels({
         )}
         {myPending.length > 0 && (
           <div style={{ marginTop: 14 }}>
-            <p className="lk-small"><b>Your pending approvals</b> — signing here asks QoreX; the relayer command broadcasts it.</p>
+            <p className="lk-small"><b>Your pending approvals</b> — signing here asks QoreX; the broadcast button below sends it on chain.</p>
             {myPending.map((p) => (
               <p key={p.id} className="lk-small" style={{ marginTop: 6 }}>
                 Request <b className="lk-nums">#{p.id}</b> (you are member {p.memberIndex + 1}){' '}
@@ -394,14 +555,75 @@ export function B4Panels({
             ))}
           </div>
         )}
+        {myInDelay.length > 0 && (
+          <div style={{ marginTop: 14 }}>
+            <p className="lk-small"><b>Requests in delay — veto or re-seal</b> — the delay is the 10-block window where any member can veto. A veto ends the request; a re-seal commits your share to the requester.</p>
+            {myInDelay.map((p) => (
+              <p key={p.id} className="lk-small" style={{ marginTop: 6 }}>
+                Request <b className="lk-nums">#{p.id}</b> (you are member {p.memberIndex + 1} · release at block <span className="lk-nums">{p.releaseBlock.toLocaleString('en-US')}</span>){' '}
+                <button type="button" className="lk-btn lk-btn--sm" onClick={() => doVetoWithQorex(p.id)} disabled={signBusy}>
+                  <span>Veto with QoreX</span>
+                </button>
+              </p>
+            ))}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}>
+              <label className="lk-small">
+                Re-seal request{' '}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={resealRequestId}
+                  onChange={(e) => setResealRequestId(e.target.value)}
+                  placeholder={myInDelay[0] ? String(myInDelay[0].id) : 'id'}
+                  aria-label="Request id to re-seal"
+                  style={{ width: 70, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit' }}
+                />
+              </label>
+              <label className="lk-small" style={{ flex: '1 1 280px' }}>
+                Envelope hash{' '}
+                <input
+                  type="text"
+                  value={resealEnvelopeHash}
+                  onChange={(e) => setResealEnvelopeHash(e.target.value)}
+                  placeholder="0x… (keccak of your re-sealed envelope)"
+                  aria-label="Re-sealed envelope hash"
+                  style={{ width: '100%', maxWidth: 460, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit', fontFamily: 'ui-monospace, Menlo, monospace', boxSizing: 'border-box' }}
+                />
+              </label>
+              <button type="button" className="lk-btn lk-btn--sm" onClick={() => void doResealWithQorex()} disabled={signBusy || !address}>
+                <span>Sign re-seal with QoreX</span>
+              </button>
+            </div>
+            <p className="lk-small lk-muted" style={{ marginTop: 6 }}>Only a member who approved the request can re-seal it, once. The envelope itself is built off chain (CLI reseal step) — this page only signs its hash.</p>
+          </div>
+        )}
         {signNote && <p role="status" className="lk-small" style={{ marginTop: 10 }}>{signNote}</p>}
         {signError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{signError}</p>}
-        {relayerCommand && (
-          <p className="lk-small lk-mono" style={{ marginTop: 8, wordBreak: 'break-all' }}>Relayer: <code>{relayerCommand}</code></p>
+        {pendingBroadcast && (
+          <div style={{ marginTop: 12 }}>
+            <button
+              type="button"
+              className="lk-btn lk-btn--primary"
+              onClick={() => void doBroadcastPending()}
+              disabled={broadcastBusy || !provider || !onDiana}
+            >
+              <span>{broadcastBusy ? 'Broadcasting…' : `Broadcast on chain — ${pendingBroadcast.label}`}</span>
+            </button>
+            {!provider && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Connect a wallet above to broadcast — the signature is real, but nothing can send it yet.</p>}
+            {provider && !onDiana && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>The connected wallet is not on Diana (9800) — switch networks above before broadcasting.</p>}
+            <p className="lk-small lk-muted" style={{ marginTop: 8 }}>The broadcasting wallet pays the gas (~750,000 gas per approve / veto / re-seal). The vault verifies your ML-DSA-87 signature — the broadcaster can never forge it, only send it.</p>
+            <p className="lk-small lk-mono" style={{ marginTop: 8, wordBreak: 'break-all' }}>CLI fallback (needs the repo and a funded relayer key): <code>{pendingBroadcast.cliCommand}</code></p>
+          </div>
         )}
-        <p className="lk-small lk-muted" style={{ marginTop: 10 }}>
-          Build card data: <span className="lk-mono">{address && kemHash ? buildCardData(VAULT.address, address, kemHash) : '—'}</span>
-        </p>
+        {broadcastNote && (
+          <p role="status" className="lk-small" style={{ marginTop: 10, wordBreak: 'break-all' }}>
+            {broadcastNote}{' '}
+            <a href={`${EXPLORER}/tx/${broadcastNote.split('tx ')[1]?.split(' ')[0] ?? ''}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>
+              Open the tx in the explorer ↗
+            </a>
+          </p>
+        )}
+        {broadcastError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{broadcastError}</p>}
       </section>
 
       {/* Key file (Pattern C) */}

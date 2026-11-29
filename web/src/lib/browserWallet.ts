@@ -99,9 +99,120 @@ const VAULT_IFACE = new Interface([
   'function approveSignedMessage(uint256 requestId) view returns (bytes)',
   'function cardSignedMessage(address member, bytes32 kemPubkeyHash) view returns (bytes)',
   'function approve(uint256 requestId, uint8 memberIdx, bytes sig)',
+  'function veto(uint256 requestId, uint8 memberIdx, bytes sig)',
+  'function resealCommit(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash, bytes sig)',
   'function registerCard(address member, bytes32 kemPubkeyHash, bytes sig)',
-  'function getCard(address member) view returns (bytes32 kemPubkeyHash, uint256 registeredAt, bool exists)',
+  'function createSecret(bytes32 secretId, address[] members, uint8 k, uint16 delayBlocks, bytes32[] shareCommits, bytes32 ciphertextHash)',
+  'function request(bytes32 secretId, address requester, bytes32 reasonHash, uint256 expiryBlock) returns (uint256)',
+  'function release(uint256 requestId)',
 ]);
+
+/**
+ * Broadcast a vault call from the CONNECTED wallet — the in-browser
+ * replacement for the old `node relay-vault.mjs …` step, which read the
+ * deployer's seed from disk and no stranger could run. The vault's
+ * approve / veto / resealCommit / registerCard calls are permissionless
+ * broadcasts: the signature is the member's own ML-DSA-87 signature
+ * (verified by pqcVerify + proof of possession on chain), so the
+ * broadcaster can be anyone — it only pays the gas. The same holds for
+ * createSecret / request / release, which need no PQ signature at all.
+ *
+ * Gas, measured live 29 Nov 2026 (receipts on the deployed vault):
+ * approve / veto / reseal / request / release each used 750,000 gas,
+ * createSecret 1,500,000 gas, at ~112.5 gwei — about 0.084 QOR per
+ * approve. The limit sent here (1,500,000) matches the CLI relayer; the
+ * chain charges only what the call uses.
+ */
+export const VAULT_TX_GAS_LIMIT = 1_500_000;
+export const VAULT_TX_GAS_USED_APPROVE = 750_000;
+
+export type VaultTxKind = 'approve' | 'veto' | 'resealCommit' | 'registerCard' | 'createSecret' | 'request' | 'release';
+
+/** Encode one vault call (same calldata the CLI relayer sends). */
+export function encodeVaultCall(kind: VaultTxKind, args: unknown[]): string {
+  return VAULT_IFACE.encodeFunctionData(kind, args as never);
+}
+
+/** Random 32-byte hash (demo placeholder for a share commit / ciphertext hash). */
+export function randomBytes32(): string {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return hexlify(b);
+}
+
+export interface InjectedVaultWallet {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+}
+
+/** Wait for a tx receipt through the same-origin EVM proxy (polls eth_getTransactionReceipt). */
+export async function waitForVaultReceipt(txHash: string, timeoutMs = 120_000): Promise<{ status: number; blockNumber: number | null }> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const res = await postRpc({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [txHash] });
+    if (res.ok) {
+      const json = await res.json();
+      const receipt = json.result as { status?: string; blockNumber?: string } | null;
+      if (receipt) {
+        if (receipt.status === '0x0') throw new Error(`Transaction ${txHash} reverted on chain`);
+        return { status: parseInt(receipt.status ?? '0x1', 16), blockNumber: receipt.blockNumber ? parseInt(receipt.blockNumber, 16) : null };
+      }
+    }
+    if (Date.now() > deadline) throw new Error(`No receipt for ${txHash} after ${Math.round(timeoutMs / 1000)}s — check the explorer.`);
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+
+/**
+ * Send one vault transaction from the connected wallet (MetaMask, or QoreX
+ * on an EVM-capable account). The wallet pays the gas; no key is ever typed
+ * into the page. Returns the tx hash + receipt block once mined.
+ */
+export async function sendVaultTx(
+  provider: InjectedVaultWallet,
+  from: string,
+  vaultAddress: string,
+  data: string,
+): Promise<{ txHash: string; blockNumber: number | null }> {
+  const txHash = (await provider.request({
+    method: 'eth_sendTransaction',
+    params: [{ from, to: vaultAddress, data, gas: `0x${VAULT_TX_GAS_LIMIT.toString(16)}` }],
+  })) as string;
+  if (typeof txHash !== 'string' || !txHash.startsWith('0x')) throw new Error('The wallet did not return a transaction hash.');
+  const receipt = await waitForVaultReceipt(txHash);
+  return { txHash, blockNumber: receipt.blockNumber };
+}
+
+/** Create a secret from the connected wallet (plain EVM tx, no PQ signature). */
+export async function createSecretViaWallet(
+  provider: InjectedVaultWallet,
+  from: string,
+  vaultAddress: string,
+  input: { secretId: string; members: string[]; k: number; delayBlocks: number; shareCommits: string[]; ciphertextHash: string },
+): Promise<{ txHash: string; blockNumber: number | null }> {
+  const data = encodeVaultCall('createSecret', [input.secretId, input.members, input.k, input.delayBlocks, input.shareCommits, input.ciphertextHash]);
+  return sendVaultTx(provider, from, vaultAddress, data);
+}
+
+/** Open a request from the connected wallet (plain EVM tx, no PQ signature). */
+export async function openRequestViaWallet(
+  provider: InjectedVaultWallet,
+  from: string,
+  vaultAddress: string,
+  input: { secretId: string; requester: string; reasonHash: string; expiryBlock: number },
+): Promise<{ txHash: string; blockNumber: number | null }> {
+  const data = encodeVaultCall('request', [input.secretId, input.requester, input.reasonHash, input.expiryBlock]);
+  return sendVaultTx(provider, from, vaultAddress, data);
+}
+
+/** Release a request from the connected wallet (permissionless once the delay passed and k reseals are in). */
+export async function releaseViaWallet(
+  provider: InjectedVaultWallet,
+  from: string,
+  vaultAddress: string,
+  requestId: number,
+): Promise<{ txHash: string; blockNumber: number | null }> {
+  return sendVaultTx(provider, from, vaultAddress, encodeVaultCall('release', [requestId]));
+}
 
 async function ethCall(to: string, data: string): Promise<string> {
   // Same-origin proxy first (/qore-evm), direct node as fallback — see live.ts postRpc.

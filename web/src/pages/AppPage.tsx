@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FactRows, Tag } from '../components/bits';
 import { Nav } from '../components/Nav';
 import { B4Panels } from '../components/B4Panels';
+import { VaultActions } from '../components/VaultActions';
 import { fetchPqcParams, snapshot, useChainHeight, QUORUM, VAULT } from '../lib/live';
 import {
   DIANA_CHAIN_ID,
@@ -123,6 +124,7 @@ export default function AppPage() {
 
   const selectedWallet = wallets?.find((w) => (w.rdns ?? w.source) === selectedRdns) ?? wallets?.[0] ?? null;
   const [connectedWallet, setConnectedWallet] = useState<DetectedWallet | null>(null);
+  const [connectedProvider, setConnectedProvider] = useState<import('../lib/wallet').Eip1193Provider | null>(null);
   const connectedProviderRef = useRef<import('../lib/wallet').Eip1193Provider | null>(null);
   const onDiana = walletChainId === DIANA_CHAIN_ID;
 
@@ -146,6 +148,7 @@ export default function AppPage() {
               const list = accounts as string[];
               if (!alive || !list || list.length === 0) return;
               connectedProviderRef.current = target.provider;
+              setConnectedProvider(target.provider);
               setConnectedWallet(target);
               setAddress(list[0]);
               return readChainId(target.provider).then((cid) => { if (alive) setWalletChainId(cid); });
@@ -182,6 +185,7 @@ export default function AppPage() {
       const account = await connectWallet(wallet.provider);
       const cid = await readChainId(wallet.provider);
       connectedProviderRef.current = wallet.provider;
+      setConnectedProvider(wallet.provider);
       setConnectedWallet(wallet);
       setAddress(account);
       setWalletChainId(cid);
@@ -193,6 +197,7 @@ export default function AppPage() {
           setWalletChainId(null);
           setPqc(null);
           setConnectedWallet(null);
+          setConnectedProvider(null);
           connectedProviderRef.current = null;
         } else {
           setAddress(accounts[0]);
@@ -217,6 +222,7 @@ export default function AppPage() {
     setPqc(null);
     setMembership(null);
     setConnectedWallet(null);
+    setConnectedProvider(null);
     connectedProviderRef.current = null;
     clearConnection();
   }, []);
@@ -272,7 +278,7 @@ export default function AppPage() {
           <div className="lk-app__head">
             <div>
               <h1 ref={h1Ref} tabIndex={-1} className="lk-display" style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)' }}>Vault status</h1>
-              <p className="lk-muted">Read-only. No keys are typed into this page, ever — approvals are signed on each member&apos;s own device.</p>
+              <p className="lk-muted">No keys are typed into this page, ever — approvals are signed on each member&apos;s own device, and every action below sends through the connected wallet.</p>
             </div>
             <Link to="/" className="lk-btn lk-btn--ghost lk-btn--sm"><span>← Back to the site</span></Link>
           </div>
@@ -289,11 +295,12 @@ export default function AppPage() {
           {/* Judge fast path — one minute, read-only */}
           <section className="lk-panel" aria-label="One-minute check">
             <h2>Check it in one minute</h2>
-            <p className="lk-panel__lead">Read-only — nothing here signs or sends.</p>
+            <p className="lk-panel__lead">Read-only — nothing here signs or sends. The real actions are below.</p>
             <ol style={{ marginTop: 12, paddingLeft: 22, display: 'grid', gap: 8 }}>
               <li><b>1 · Connect QoreX</b> — <a href="#wallet" style={{ color: 'var(--lk-brass-deep)' }}>Connect wallet</a> below.</li>
               <li><b>2 · See the live vault state</b> — <a href="#live-vault" style={{ color: 'var(--lk-brass-deep)' }}>Live vault state</a>: every request on chain.</li>
               <li><b>3 · Check my membership</b> — <a href="#my-membership" style={{ color: 'var(--lk-brass-deep)' }}>My membership</a>: member index and approvals.</li>
+              <li><b>4 · Do something real</b> — <a href="#vault-actions" style={{ color: 'var(--lk-brass-deep)' }}>Vault actions</a>: create a secret, open a request, release it — and approve or veto with QoreX below that.</li>
             </ol>
           </section>
 
@@ -323,15 +330,15 @@ export default function AppPage() {
             </div>
           </div>
 
-          {/* Wallet — QoreX via EIP-6963 / window.qorex, generic window.ethereum fallback. READ-ONLY. */}
+          {/* Wallet — QoreX via EIP-6963 / window.qorex, generic window.ethereum fallback. The panel itself never asks for a key; the action panels below send through this wallet. */}
           <section className="lk-panel" id="wallet" aria-label="Connect wallet">
             <div className="lk-panel__head">
               <h2>Connect wallet</h2>
               {address ? <Tag kind="LIVE" title="Address and chain read from the connected wallet on this visit; key status read live from the PQC precompile." /> : <Tag kind="ILLUSTRATION" title="No wallet is connected yet, so nothing here is chain data." />}
             </div>
-            <p className="lk-panel__lead"><b>Read-only — approvals are signed with your ML-DSA-87 key in the CLI / QoreX.</b></p>
+            <p className="lk-panel__lead"><b>This panel never asks for your keys.</b> The actions below send real transactions from your connected wallet — create, request, approve, veto and release all run from this page.</p>
             <FactRows label="Wallet facts" rows={[
-              { label: 'Signing', value: 'This panel never asks for a signature and never sends a transaction.' },
+              { label: 'Signing', value: 'This panel never asks for a signature and never sends a transaction by itself — the action panels below do, through this wallet.' },
               { label: 'Detection', value: (<span>QoreX via EIP-6963 (<span className="lk-mono">rdns network.qore.qorex</span>) or <span className="lk-mono">window.qorex.evm</span>. Any other injected wallet is a generic fallback.</span>) },
               { label: 'Privacy', value: 'Connecting reveals only your public address.' },
               { label: 'No wallet yet?', value: <a href={QOREX_CHROME_DOWNLOAD_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Get QoreX (Chrome Web Store) ↗</a> },
@@ -506,7 +513,7 @@ export default function AppPage() {
               <h2>My membership</h2>
               {address && membership ? <Tag kind="LIVE" title="Member index and hasApproved read from the vault with eth_call on this visit." /> : <Tag kind="ILLUSTRATION" title="Connect a wallet to see whether this address is a vault member." />}
             </div>
-            <p className="lk-panel__lead">Member index and approvals on chain. To approve, use QoreX below or the CLI.</p>
+            <p className="lk-panel__lead">Member index and approvals on chain. To approve or veto, use the QoreX panel below — QoreX signs, this page broadcasts.</p>
             {!address && (
               <p className="lk-small" style={{ marginTop: 12 }}>Connect QoreX above to see your membership and pending requests.</p>
             )}
@@ -538,8 +545,17 @@ export default function AppPage() {
             ))}
           </section>
 
+          {/* Vault actions — create / request / release from the connected wallet */}
+          <VaultActions
+            address={address}
+            provider={connectedProvider}
+            onDiana={onDiana}
+            chainBlock={chain.block}
+            liveSecrets={vaultLive.data?.secrets ?? {}}
+          />
+
           {/* B4: member card + key file + no-QoreX member (Pattern A / C) */}
-          <B4Panels address={address} membership={membership} nativeLane={nativeLane} pqc={pqc} />
+          <B4Panels address={address} membership={membership} nativeLane={nativeLane} pqc={pqc} provider={connectedProvider} onDiana={onDiana} />
 
           {/* Demo secret */}
           <section className="lk-panel" aria-label="Demo secret status">

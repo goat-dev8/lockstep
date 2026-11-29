@@ -22,6 +22,8 @@ import {
   fetchVaultState,
   fetchMyCard,
   fetchApproveMessageData,
+  fetchVetoMessageData,
+  fetchResealMessageData,
   buildCardData,
   requestSignArbitrary,
   normalizeQorexSignature,
@@ -205,6 +207,52 @@ describe('fetchMyMembership', () => {
     expect(mine[0].pending[0].hasApproved).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('lists DELAY requests in inDelay with hasApproved + hasResealed', async () => {
+    const iface = new Interface([
+      'function hasApproved(uint256 requestId, uint8 memberIdx) view returns (bool)',
+      'function hasResealed(uint256 requestId, uint8 memberIdx) view returns (bool)',
+    ]);
+    const vaultState: VaultState = {
+      requestCount: 1,
+      requests: [
+        {
+          id: 5,
+          secretId: SECRET_ID,
+          requester: REQUESTER,
+          expiryBlock: 10947472,
+          approvalCount: 2,
+          resealCount: 0,
+          releaseBlock: 10947460,
+          status: 1,
+          statusName: 'DELAY',
+        },
+      ],
+      secrets: {
+        [SECRET_ID]: {
+          members: [REQUESTER, MEMBER_2, '0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0'],
+          k: 2,
+          delayBlocks: 10,
+          ciphertextHash: '0x1ce227242b104c4a7916a9a65823d4109b18309e02d80050810e2ebd63781c96',
+        },
+      },
+      fetchedAt: new Date().toISOString(),
+      source: 'live',
+    };
+    const calls = [
+      iface.encodeFunctionResult('hasApproved', [true]),
+      iface.encodeFunctionResult('hasResealed', [false]),
+    ];
+    let i = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result: calls[i++] }) })),
+    );
+    const mine = await fetchMyMembership(MEMBER_2, vaultState);
+    expect(mine[0].pending).toHaveLength(0);
+    expect(mine[0].inDelay).toHaveLength(1);
+    expect(mine[0].inDelay[0]).toMatchObject({ id: 5, statusName: 'DELAY', hasApproved: true, hasResealed: false });
+  });
 });
 
 describe('helpers', () => {
@@ -283,6 +331,43 @@ describe('B4: Pattern A gate + card data', () => {
       })),
     );
     const out = await fetchApproveMessageData(0);
+    expect(Buffer.from(out.slice(2), 'hex').toString('utf8')).toBe(data);
+  });
+
+  it('fetchVetoMessageData decodes vetoMessage bytes', async () => {
+    const iface = new Interface(['function vetoMessage(uint256 requestId) view returns (bytes)']);
+    const data = 'lockstep-veto-v1|9800|207b05a55f740b238c649a9aa799b792536d046a|27b594bbfe1553f428c35faf30e2526507571c82d9054d5c2eba170e0001a43a|0|33b977ca5cab003fada974ef2fa2bb8aa0702de2|10947413';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          jsonrpc: '2.0',
+          id: 1,
+          result: iface.encodeFunctionResult('vetoMessage', [`0x${Buffer.from(data).toString('hex')}`]),
+        }),
+      })),
+    );
+    const out = await fetchVetoMessageData(0);
+    expect(Buffer.from(out.slice(2), 'hex').toString('utf8')).toBe(data);
+  });
+
+  it('fetchResealMessageData decodes resealMessage bytes', async () => {
+    const iface = new Interface(['function resealMessage(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash) view returns (bytes)']);
+    const envelopeHash = '0x' + 'ab'.repeat(32);
+    const data = 'lockstep-reseal-v1|9800|207b05a55f740b238c649a9aa799b792536d046a|27b594bbfe1553f428c35faf30e2526507571c82d9054d5c2eba170e0001a43a|0|1|abababababababababababababababababababababababababababababababab';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          jsonrpc: '2.0',
+          id: 1,
+          result: iface.encodeFunctionResult('resealMessage', [`0x${Buffer.from(data).toString('hex')}`]),
+        }),
+      })),
+    );
+    const out = await fetchResealMessageData(0, 1, envelopeHash);
     expect(Buffer.from(out.slice(2), 'hex').toString('utf8')).toBe(data);
   });
 });

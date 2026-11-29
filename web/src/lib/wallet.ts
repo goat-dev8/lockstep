@@ -645,8 +645,13 @@ const VAULT_IFACE = new Interface([
   'function getRequest(uint256 requestId) view returns (bytes32 secretId, address requester, uint256 expiryBlock, uint256 approvalCount, uint256 resealCount, uint256 releaseBlock, uint8 status)',
   'function getSecret(bytes32 secretId) view returns (address[] members, uint8 k, uint16 delayBlocks, bytes32[] shareCommits, bytes32 ciphertextHash)',
   'function hasApproved(uint256 requestId, uint8 memberIdx) view returns (bool)',
+  'function hasResealed(uint256 requestId, uint8 memberIdx) view returns (bool)',
   'function approveMessage(uint256 requestId) view returns (bytes)',
   'function approveSignedMessage(uint256 requestId) view returns (bytes)',
+  'function vetoMessage(uint256 requestId) view returns (bytes)',
+  'function vetoSignedMessage(uint256 requestId) view returns (bytes)',
+  'function resealMessage(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash) view returns (bytes)',
+  'function resealSignedMessage(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash) view returns (bytes)',
   'function cardMessage(address member, bytes32 kemPubkeyHash) view returns (bytes)',
   'function cardSignedMessage(address member, bytes32 kemPubkeyHash) view returns (bytes)',
   'function getCard(address member) view returns (bytes32 kemPubkeyHash, uint256 registeredAt, bool exists)',
@@ -698,6 +703,20 @@ export interface MemberCard {
 export async function fetchApproveMessageData(requestId: number, rpcUrl: string = RPC_URL): Promise<string> {
   const raw = await ethCall(rpcUrl, VAULT.address, VAULT_IFACE.encodeFunctionData('approveMessage', [requestId]));
   const [bytes] = VAULT_IFACE.decodeFunctionResult('approveMessage', raw) as unknown as [string];
+  return bytes;
+}
+
+/** The exact data bytes QoreX would sign for a veto (vault's vetoMessage view). A veto only counts while the request is in DELAY. */
+export async function fetchVetoMessageData(requestId: number, rpcUrl: string = RPC_URL): Promise<string> {
+  const raw = await ethCall(rpcUrl, VAULT.address, VAULT_IFACE.encodeFunctionData('vetoMessage', [requestId]));
+  const [bytes] = VAULT_IFACE.decodeFunctionResult('vetoMessage', raw) as unknown as [string];
+  return bytes;
+}
+
+/** The exact data bytes QoreX would sign for a re-seal (vault's resealMessage view). Only an approver of this request may reseal, and only once. */
+export async function fetchResealMessageData(requestId: number, memberIdx: number, envelopeHash: string, rpcUrl: string = RPC_URL): Promise<string> {
+  const raw = await ethCall(rpcUrl, VAULT.address, VAULT_IFACE.encodeFunctionData('resealMessage', [requestId, memberIdx, envelopeHash]));
+  const [bytes] = VAULT_IFACE.decodeFunctionResult('resealMessage', raw) as unknown as [string];
   return bytes;
 }
 
@@ -800,6 +819,7 @@ export interface MyPendingRequest {
   releaseBlock: number;
   requestedByMe: boolean;
   hasApproved: boolean | null; // null when I am not a member of this secret
+  hasResealed?: boolean | null; // only read for requests in DELAY
 }
 
 export interface MyMembership {
@@ -810,6 +830,9 @@ export interface MyMembership {
   delayBlocks: number;
   members: string[];
   pending: MyPendingRequest[];
+  /** Requests in DELAY for this secret — the veto / re-seal window. A veto
+      only counts here; approvals only count in `pending`. */
+  inDelay: MyPendingRequest[];
 }
 
 /** For each live secret: my member index (if any) and, for every pending request, whether I already approved on chain. */
@@ -819,13 +842,19 @@ export async function fetchMyMembership(address: string, vaultState: VaultState,
   for (const [secretId, secret] of Object.entries(vaultState.secrets)) {
     const memberIndex = secret.members.findIndex((m) => m.toLowerCase() === me);
     const pending: MyPendingRequest[] = [];
-    for (const r of vaultState.requests.filter((req) => req.secretId === secretId && req.statusName === 'PENDING')) {
+    const inDelay: MyPendingRequest[] = [];
+    for (const r of vaultState.requests.filter((req) => req.secretId === secretId && (req.statusName === 'PENDING' || req.statusName === 'DELAY'))) {
       let hasApproved: boolean | null = null;
+      let hasResealed: boolean | null = null;
       if (memberIndex >= 0) {
         const raw = await ethCall(rpcUrl, VAULT.address, VAULT_IFACE.encodeFunctionData('hasApproved', [r.id, memberIndex]));
         [hasApproved] = VAULT_IFACE.decodeFunctionResult('hasApproved', raw) as unknown as [boolean];
+        if (r.statusName === 'DELAY') {
+          const rRaw = await ethCall(rpcUrl, VAULT.address, VAULT_IFACE.encodeFunctionData('hasResealed', [r.id, memberIndex]));
+          [hasResealed] = VAULT_IFACE.decodeFunctionResult('hasResealed', rRaw) as unknown as [boolean];
+        }
       }
-      pending.push({
+      const entry: MyPendingRequest = {
         id: r.id,
         secretId,
         statusName: r.statusName,
@@ -834,9 +863,12 @@ export async function fetchMyMembership(address: string, vaultState: VaultState,
         releaseBlock: r.releaseBlock,
         requestedByMe: r.requester.toLowerCase() === me,
         hasApproved,
-      });
+        hasResealed,
+      };
+      if (r.statusName === 'PENDING') pending.push(entry);
+      else inDelay.push(entry);
     }
-    out.push({ secretId, isMember: memberIndex >= 0, memberIndex: memberIndex >= 0 ? memberIndex : null, k: secret.k, delayBlocks: secret.delayBlocks, members: secret.members, pending });
+    out.push({ secretId, isMember: memberIndex >= 0, memberIndex: memberIndex >= 0 ? memberIndex : null, k: secret.k, delayBlocks: secret.delayBlocks, members: secret.members, pending, inDelay });
   }
   return out;
 }

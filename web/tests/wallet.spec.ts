@@ -1,11 +1,11 @@
 /**
- * Smoke tests for the read-only QoreX wallet delivery on /app.
+ * Smoke tests for the QoreX wallet delivery on /app.
  *
  * No wallet is installed in the test browser, so the honest expectations
  * are the no-wallet paths: the Connect button is visible, clicking it
  * reports that no wallet was detected, the live vault panel (read from
  * Diana with eth_call through the same-origin proxy, no wallet needed)
- * renders, and the page states its read-only rule. This test never claims
+ * renders, and the page states its no-keys rule. This test never claims
  * a live QoreX connection — that path needs the real extension and is not
  * covered here (see the delivery report).
  *
@@ -25,13 +25,23 @@ test('wallet connect button is present and reports no wallet when none is instal
   await expect(page.getByRole('alert')).toContainText('No wallet detected on this page');
 });
 
-test('page states its read-only rule and shows the one-minute judge path', async ({ page }) => {
+test('page states its no-keys rule and shows the one-minute judge path', async ({ page }) => {
   await page.goto('/app');
-  await expect(page.getByText('Read-only — approvals are signed with your ML-DSA-87 key in the CLI / QoreX')).toBeVisible();
+  await expect(page.getByText('This panel never asks for your keys.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Check it in one minute' })).toBeVisible();
   await expect(page.getByText('1 · Connect QoreX', { exact: true })).toBeVisible();
   await expect(page.getByText('2 · See the live vault state', { exact: true })).toBeVisible();
   await expect(page.getByText('3 · Check my membership', { exact: true })).toBeVisible();
+  await expect(page.getByText('4 · Do something real', { exact: true })).toBeVisible();
+});
+
+test('vault actions panel renders and asks to connect first', async ({ page }) => {
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { name: 'Do something real — create, request, release' })).toBeVisible();
+  await expect(page.getByText('Connect a wallet above to use these actions.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create secret on chain' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open request on chain' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Release on chain' })).toBeVisible();
 });
 
 test('live vault panel renders live requests and the membership panel asks to connect', async ({ page }) => {
