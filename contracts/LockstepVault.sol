@@ -31,6 +31,10 @@ pragma solidity ^0.8.24;
 ///    enforced.
 ///  - delay and expiry use block.number only. BLOCKHASH is never used
 ///    (it returns 0 on Diana).
+///  - request existence is the sequential id range (audit, 29 Nov 2026):
+///    the old zero-field heuristic misfired for a request whose secretId
+///    and requester were both zero. secretId == 0 and requester == 0 are
+///    now also rejected at creation as defence in depth.
 /// @dev Precompile addresses are lowercase literals, as required on Diana.
 interface IQorePQC {
     function pqcVerify(bytes calldata pubkey, bytes calldata signature, bytes calldata message)
@@ -101,6 +105,8 @@ contract LockstepVault {
     event ResealCommitted(uint256 indexed requestId, uint8 indexed memberIdx, bytes32 envelopeHash);
     event Released(uint256 indexed requestId, address indexed requester);
 
+    error InvalidSecretId();
+    error InvalidRequester();
     error InvalidMembers();
     error InvalidThreshold();
     error InvalidDelay();
@@ -204,6 +210,7 @@ contract LockstepVault {
         bytes32[] calldata shareCommits,
         bytes32 ciphertextHash
     ) external {
+        if (secretId == bytes32(0)) revert InvalidSecretId();
         if (secrets[secretId].exists) revert SecretExists();
         if (members.length == 0 || members.length > MAX_MEMBERS) revert InvalidMembers();
         if (members.length != shareCommits.length) revert InvalidShareCommits();
@@ -234,6 +241,7 @@ contract LockstepVault {
     {
         Secret storage s = secrets[secretId];
         if (!s.exists) revert SecretNotFound();
+        if (requester == address(0)) revert InvalidRequester();
         // The request lifetime must cover the delay, so a release is always
         // reachable inside it; and it is bounded by the EVM window max.
         if (
@@ -348,7 +356,12 @@ contract LockstepVault {
         )
     {
         Request storage r = requests[requestId];
-        if (r.secretId == bytes32(0) && r.requester == address(0)) revert RequestNotFound();
+        // Request ids are sequential from 0 and never deleted, so the id
+        // range itself is the existence check. (A zero-field heuristic
+        // would misfire for a request whose secretId and requester are
+        // both zero — those values are now rejected at creation, but the
+        // range check is exact regardless.)
+        if (requestId >= nextRequestId) revert RequestNotFound();
         return (r.secretId, r.requester, r.expiryBlock, r.approvalCount, r.resealCount, r.releaseBlock, r.status);
     }
 
@@ -364,7 +377,8 @@ contract LockstepVault {
 
     function _liveRequest(uint256 requestId) internal view returns (Request storage r) {
         r = requests[requestId];
-        if (r.secretId == bytes32(0) && r.requester == address(0)) revert RequestNotFound();
+        // Exact existence check: ids are sequential from 0, never deleted.
+        if (requestId >= nextRequestId) revert RequestNotFound();
         if (block.number > r.expiryBlock) revert RequestExpired();
     }
 

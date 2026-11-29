@@ -355,6 +355,52 @@ contract LockstepVaultTest is Test {
         vault.request(keccak256("nope"), requester, keccak256("r"), block.number + 100);
     }
 
+    // ---- audit fixes: existence check + zero-value guards ----
+
+    function test_CreateSecretZeroIdReverts() public {
+        address[] memory members = new address[](3);
+        members[0] = m0;
+        members[1] = m1;
+        members[2] = m2;
+        bytes32[] memory commits = new bytes32[](3);
+        commits[0] = keccak256("s0");
+        commits[1] = keccak256("s1");
+        commits[2] = keccak256("s2");
+        vm.expectRevert();
+        vault.createSecret(bytes32(0), members, K, DELAY, commits, keccak256("c"));
+    }
+
+    function test_RequestZeroRequesterReverts() public {
+        vm.expectRevert();
+        vault.request(secretId, address(0), keccak256("r"), block.number + 100);
+    }
+
+    function test_ApproveNonexistentRequestReverts() public {
+        // No request 999 exists: the sequential-id existence check must
+        // revert before any signature verification runs.
+        bytes memory msgB = vault.approveMessage(999);
+        bytes memory sig = _allow(0, msgB);
+        vm.expectRevert();
+        vault.approve(999, 0, sig);
+    }
+
+    function test_GetRequestNonexistentReverts() public {
+        vm.expectRevert();
+        vault.getRequest(999);
+    }
+
+    function test_ReleaseNonexistentRequestReverts() public {
+        vm.expectRevert();
+        vault.release(999);
+    }
+
+    function test_VetoNonexistentRequestReverts() public {
+        bytes memory msgB = vault.vetoMessage(999);
+        bytes memory sig = _allow(0, msgB);
+        vm.expectRevert();
+        vault.veto(999, 0, sig);
+    }
+
     // ---- hex helpers ----
 
     function _hexToBytes(string memory s) internal pure returns (bytes memory) {
