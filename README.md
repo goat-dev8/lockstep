@@ -24,8 +24,7 @@ Accepted risks, stated up front: k colluding members can release; one member can
 |---|---|
 | `contracts/` | `LockstepVault.sol` (Solidity 0.8.24) + Foundry tests (37/37, real ML-DSA-87 signatures via fixtures) |
 | `cli/` | Owner / member / requester CLI (TypeScript) — Shamir (`secrets.js-grempe` 2.0.0), QoreSeal, ML-DSA-87; tests 31/31 |
-| `web/` | Landing + read-only dashboard (Vite + React 18 + TS + Tailwind, Lenis, framer-motion) |
-| `probes/` | Phase-0 probes, decisions and the live-deployment runbook (`PROBES.md`) |
+| `web/` | Landing + dashboard (Vite + React 18 + TS + Tailwind, Lenis, framer-motion) — create / request / release and QoreX approve / veto / re-seal all run from the connected wallet on `/app` |\n| `probes/` | Phase-0 probes, decisions and the live-deployment runbook (`PROBES.md`) |
 
 ## Honesty table
 
@@ -35,7 +34,7 @@ Accepted risks, stated up front: k colluding members can release; one member can
 | Live tx hashes (approve / veto / release) | **LIVE 29 Nov 2026** — `live-test.mjs` 29/29 steps on the redeployed vault (requests 3–6) + CLI live-2 run (requests 7–9): request 7 RELEASED with the DUMMY payload decrypted (release tx `0x31b9c069…`, block 10953057), request 8 VETOED (veto tx `0x2a3ca8ad…`, block 10953071; `release(8)` reverts `WrongState`), request 9 opened after the veto and in DELAY. Full tables in `probes/PROBES.md` and `docs/CLI_E2E_LIVE.md`. No hash in this repo is invented. |
 | Foundry tests | **37/37 pass** (`forge test`, 29 Nov 2026, incl. 11 B4 card/prefixed-message tests from commit `93c9c7b`) with real ML-DSA-87 signatures; the mock precompile accepts only triples recorded from a real signature. |
 | CLI tests | **51/51 pass** (`npm test` in `cli/`): chain-abi 13/13, signatures 12/12, Shamir 6/6, QoreSeal 9/9, CLI end-to-end 8/8, Diana live read-only 3/3. |
-| Web tests | **30/30 pass** (`npm test` in `web/`, vitest): wallet 15/15, keyfile 10/10, browserWallet 5/5. `tsc -b --force` clean (no TS errors). |
+| Web tests | **56/56 pass** (`npm test` in `web/`, vitest): wallet 34/34, keyfile 10/10, browserWallet 10/10, snapshot 2/2. `tsc -b` clean (no TS errors). |
 | QoreSeal 3-recipient seal | **Pass (offline):** 3/3 members opened the DEK; envelope 5,080 bytes. Recipient limits measured: 5→8,408 B, 16→26,712 B, 64→106,584 B, 1,024→1,704,024 B in 8.9 s. |
 | Native PQ multisig (Option B) | **Dropped, with evidence:** `GET /cosmos/circuit/v1/disable_list` on Diana returns `MsgStoreCode` in the disable list, so uploading a CosmWasm contract needs governance. This project is 100% Option A (EVM contract k-of-n). |
 | Frontend numbers | Every figure is tagged LIVE / RECORDED / ILLUSTRATION in the UI; when the chain is unreachable it falls back to a labelled recorded snapshot. |

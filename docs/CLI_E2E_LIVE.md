@@ -227,3 +227,42 @@ test members' keys) were deleted after the run; no secret, seed,
 mnemonic or private key is stored in the repo. The vault manifest for
 `live-1` (sealed envelopes + hashes + tx hashes) lived only in that
 deleted state dir; the tx hashes above are the durable record.
+
+## On-site actions — outside-user simulation fixes (29 Nov 2026 evening)
+
+The outside-user simulation found the site was a read-only showcase: no
+create / request / veto / reseal / release buttons, and the only step after
+a QoreX signature was `node relay-vault.mjs …`, which reads the deployer's
+seed from disk and no stranger could run. Fixed on `/app`:
+
+- **Broadcast from the connected wallet.** `approve` / `veto` /
+  `resealCommit` / `registerCard` are permissionless broadcasts — the vault
+  verifies the member's own ML-DSA-87 signature, so the broadcaster only
+  pays the gas. After QoreX signs, the page now offers "Broadcast on
+  chain" via the connected wallet (`eth_sendTransaction`, 1,500,000 gas
+  limit); the CLI command stays as a labelled fallback. `createSecret` /
+  `request` / `release` need no PQ signature and are buttons in the new
+  "Vault actions" panel. No key is ever typed into the page.
+- **Live numbers, verified 29 Nov 2026 (block 10,982,558):** the live
+  secret's `delayBlocks` is **10** (not 100 — every page now states 10);
+  `nextRequestId` is 10 (requests 0–9 exist, incl. a veto and a release);
+  receipts record **750,000 gas** per approve / veto / reseal / request /
+  release and **1,500,000 gas** per createSecret (~0.084 QOR per approve
+  at 112.5 gwei). The 2,000-gas figure is only the pqcVerify precompile
+  check inside the transaction.
+- **Known environment quirk (NOT our code):** two independently created
+  QoreX wallets under the same rig password produced the identical address
+  (`qor1zctkyc9e2n9rwfp3zag7d65658pcyddy70jjgh`) — QoreX wallet creation
+  in this test environment is deterministic per password, so two distinct
+  QoreX members need different passwords (unproven: the different-password
+  test was interrupted by rig instability). Do not "fix" this in the repo;
+  member-joining guidance should say so.
+- **MetaMask Blockaid (external blocker, unverified live by us):** per the
+  29 Nov 2026 ~19:29 EET note, Blockaid returns BLOCK for all four project
+  domains including lockstep-app.vercel.app; 8 anonymous reports were
+  filed and accepted. Re-checked 29 Nov evening: the domain is **not** in
+  MetaMask's eth-phishing-detect list (120,666 entries, incl. 1,933
+  individual vercel.app scam subdomains — none of them ours). The Blockaid
+  scanner itself could not be re-checked live (no working browser on the
+  rig, load ~48); re-check in MetaMask when the rig is stable, and file a
+  MetaMask Support ticket if there is no response in 3–4 days.
