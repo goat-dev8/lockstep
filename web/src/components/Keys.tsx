@@ -68,12 +68,22 @@ export function Keys() {
             <motion.div
               key={m.id}
               className="lk-keys__col"
-              initial={{ opacity: 0, rotate: -24, y: 24 }}
-              whileInView={{ opacity: 1, rotate: 0, y: 0 }}
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.4 }}
               transition={{ type: 'spring', stiffness: 260, damping: 22, delay: i * 0.12 }}
             >
-              <KeySvg bow={m.bow} teeth={m.teeth} />
+              {/* Only the small key itself rotates — rotating the whole tall
+                  column would widen it past the viewport on mobile. */}
+              <motion.div
+                style={{ width: 'fit-content', margin: '0 auto' }}
+                initial={{ rotate: -24 }}
+                whileInView={{ rotate: 0 }}
+                viewport={{ once: true, amount: 0.4 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 22, delay: i * 0.12 }}
+              >
+                <KeySvg bow={m.bow} teeth={m.teeth} />
+              </motion.div>
               <h3>{m.id} — {m.role}</h3>
               <p>{m.body}</p>
               <p className="lk-mono lk-keys__tag">1 of 3 shares · sealed</p>
