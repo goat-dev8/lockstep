@@ -1,0 +1,18 @@
+**/.accounts-secrets.json
+**/deployment.json
+**/live-test-results.json
+**/node_modules/
+**/out/
+**/cache/
+**/lib/
+# reviews/ holds judge reports that name other projects for analysis.
+# That analysis stays internal and must NEVER enter the repo.
+reviews/
+**/fixtures/
+**/dist/
+**/.env
+**/.env.*
+*.tsbuildinfo
+coverage/
+**/broadcast/
+**/deployments/

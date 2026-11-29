@@ -1,0 +1,27 @@
+import { HttpsProxyAgent } from 'https-proxy-agent';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+// api-testnet has no CORS, so the dev server proxies it. The sandbox routes
+// outbound traffic through an egress proxy (HTTPS_PROXY env); the Vite proxy
+// does not honour that env var on its own, so pass an agent when one is set.
+// The env value is read at runtime only — never written to any file.
+const egressProxy = process.env.HTTPS_PROXY || process.env.https_proxy || '';
+const proxyAgent = egressProxy ? new HttpsProxyAgent(egressProxy) : undefined;
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5180,
+    host: '127.0.0.1',
+    proxy: {
+      // api-testnet has no CORS; proxy it in dev only. Production falls back to snapshot.json.
+      '/qore-rest': {
+        target: 'https://api-testnet.qore.host',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/qore-rest/, ''),
+        ...(proxyAgent ? { agent: proxyAgent } : {}),
+      },
+    },
+  },
+});

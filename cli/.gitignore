@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+*.key.json
+keys/
+# Local state dir holds sealed envelopes (encrypted) and signed approvals.
+# It NEVER holds plaintext secrets; still keep it out of git.
+.lockstep-state/
