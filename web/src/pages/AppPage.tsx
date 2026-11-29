@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag } from '../components/bits';
 import { Nav } from '../components/Nav';
@@ -28,6 +28,10 @@ export default function AppPage() {
   const chain = useChainHeight();
   const [params, setParams] = useState<Record<string, unknown> | null>(null);
   const [paramsSource, setParamsSource] = useState<'live' | 'snapshot'>('snapshot');
+  const h1Ref = useRef<HTMLHeadingElement>(null);
+  /* Route change: move focus to the page heading for keyboard and screen
+     reader users (skill: focus-on-route-change). */
+  useEffect(() => { h1Ref.current?.focus(); }, []);
   useEffect(() => {
     fetchPqcParams().then((p) => {
       if (p) { setParams(p); setParamsSource('live'); }
@@ -38,11 +42,11 @@ export default function AppPage() {
   return (
     <div>
       <Nav />
-      <main className="lk-app">
+      <main className="lk-app" id="main">
         <div className="lk-wrap">
           <div className="lk-app__head">
             <div>
-              <h1 className="lk-display" style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)' }}>Vault status</h1>
+              <h1 ref={h1Ref} tabIndex={-1} className="lk-display" style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)' }}>Vault status</h1>
               <p className="lk-muted">Read-only. No keys are typed into this page, ever — approvals are signed on each member&apos;s own device.</p>
             </div>
             <Link to="/" className="lk-btn lk-btn--ghost lk-btn--sm"><span>← Back to the site</span></Link>
@@ -105,13 +109,13 @@ export default function AppPage() {
               <div className="lk-member" key={m.member}>
                 <div>
                   <b>{m.member}</b>
-                  <div className="lk-mono lk-muted" style={{ marginTop: 4, wordBreak: 'break-all' }}>envelope sha256 {m.hash.slice(0, 24)}…</div>
+                  <div className="lk-mono lk-muted" style={{ marginTop: 4, wordBreak: 'break-all' }} title={m.hash}>envelope sha256 {m.hash.slice(0, 24)}…</div>
                 </div>
                 <span className={`lk-pill ${m.pill}`}>{m.state}</span>
               </div>
             ))}
             <p className="lk-small lk-muted" style={{ marginTop: 12 }}>
-              Envelope hashes are fixture values (<Tag kind="RECORDED" title="sha256 of the envelope label, computed offline and committed in the repo" />). Ciphertext hash: <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{CIPHERTEXT_HASH.slice(0, 32)}…</span>
+              Envelope hashes are fixture values (<Tag kind="RECORDED" title="sha256 of the envelope label, computed offline and committed in the repo" />). Ciphertext hash: <span className="lk-mono" style={{ wordBreak: 'break-all' }} title={CIPHERTEXT_HASH}>{CIPHERTEXT_HASH.slice(0, 32)}…</span>
             </p>
           </section>
 
