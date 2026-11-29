@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-label="Lockstep architecture: owner CLI, members with QoreX, requester, LockstepVault contract on Diana, PQC precompiles, off-chain QoreSeal and Shamir">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#c9a13b"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="460" fill="#16130e"/>
+  <rect x="1.5" y="1.5" width="1197" height="457" fill="none" stroke="#c9a13b" stroke-opacity="0.35" stroke-width="1.5"/>
+  <text x="600" y="40" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" fill="#f3ead3">Architecture — what runs where</text>
+
+  <g font-family="ui-monospace, monospace" font-size="12" fill="#b8a888">
+    <text x="200" y="76" text-anchor="middle" fill="#c9a13b">OFF CHAIN — secrets never touch the chain</text>
+    <text x="960" y="76" text-anchor="middle" fill="#c9a13b">ON CHAIN — Diana, EVM 9800</text>
+  </g>
+  <line x1="600" y1="60" x2="600" y2="430" stroke="#c9a13b" stroke-opacity="0.3" stroke-dasharray="4 4"/>
+
+  <!-- off-chain boxes -->
+  <g font-family="Georgia, serif" font-size="15" fill="#f3ead3" text-anchor="middle">
+    <rect x="40" y="95" width="320" height="96" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+    <text x="200" y="125">Owner — CLI</text>
+    <text x="200" y="150" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">random 256-bit DEK · AES-256-GCM</text>
+    <text x="200" y="170" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">Shamir k-of-n · QoreSeal ML-KEM-1024</text>
+    <rect x="40" y="215" width="320" height="96" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+    <text x="200" y="245">Members — QoreX wallet</text>
+    <text x="200" y="270" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">ML-DSA-87 keys · signArbitrary</text>
+    <text x="200" y="290" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">member card = keccak256(KEM key)</text>
+    <rect x="40" y="335" width="320" height="76" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+    <text x="200" y="365">Requester</text>
+    <text x="200" y="390" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">rebuilds DEK from k reseals</text>
+  </g>
+
+  <!-- on-chain boxes -->
+  <g font-family="Georgia, serif" font-size="15" fill="#f3ead3" text-anchor="middle">
+    <rect x="640" y="95" width="520" height="150" rx="10" fill="#3a2c10" stroke="#c9a13b" stroke-width="2"/>
+    <text x="900" y="125" font-size="18">LockstepVault</text>
+    <text x="900" y="150" font-family="ui-monospace, monospace" font-size="11" fill="#e8c96a">0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4</text>
+    <text x="900" y="172" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">members · k · delay · share commits · ciphertext hash</text>
+    <text x="900" y="192" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">requests · approval / reseal bitmaps · expiry · status</text>
+    <text x="900" y="214" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">NO funds · NO secret bytes · NO plaintext anywhere</text>
+    <rect x="640" y="270" width="250" height="76" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+    <text x="765" y="300">pqcVerify 0x0A01</text>
+    <text x="765" y="324" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">ML-DSA-87 signatures</text>
+    <rect x="910" y="270" width="250" height="76" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+    <text x="1035" y="300">pqcKeyStatus 0x0A02</text>
+    <text x="1035" y="324" font-family="ui-monospace, monospace" font-size="11" fill="#b8a888">registered · algo 1 · PoP</text>
+    <rect x="640" y="370" width="520" height="56" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+    <text x="900" y="396" font-family="ui-monospace, monospace" font-size="11.5" fill="#b8a888">events: SecretCreated · RequestOpened · Approved · DelayStarted</text>
+    <text x="900" y="414" font-family="ui-monospace, monospace" font-size="11.5" fill="#b8a888">Vetoed · ResealCommitted · Released · CardRegistered</text>
+  </g>
+
+  <!-- arrows -->
+  <g stroke="#c9a13b" stroke-width="1.8" fill="none">
+    <line x1="360" y1="140" x2="636" y2="140" marker-end="url(#arrow2)"/>
+    <line x1="360" y1="260" x2="636" y2="180" marker-end="url(#arrow2)"/>
+    <line x1="360" y1="373" x2="636" y2="200" marker-end="url(#arrow2)"/>
+    <line x1="820" y1="245" x2="765" y2="266" marker-end="url(#arrow2)"/>
+    <line x1="980" y1="245" x2="1035" y2="266" marker-end="url(#arrow2)"/>
+  </g>
+  <g font-family="ui-monospace, monospace" font-size="10.5" fill="#b8a888" text-anchor="middle">
+    <text x="498" y="128">createSecret (hashes only)</text>
+    <text x="498" y="215">approve / veto / reseal</text>
+    <text x="498" y="352">request / release</text>
+  </g>
+  <text x="600" y="452" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#c9a13b">NOT built: native PQ multisig (MsgRegisterPQCMultisig) — see “Limits” in the README</text>
+</svg>

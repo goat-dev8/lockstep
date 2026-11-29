@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="Lockstep ritual: Seal, Request, Approve k-of-n, Delay, Veto window, Release">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e8c96a"/><stop offset="1" stop-color="#c9a13b"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#c9a13b"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="340" fill="#16130e"/>
+  <rect x="1.5" y="1.5" width="1197" height="337" fill="none" stroke="#c9a13b" stroke-opacity="0.35" stroke-width="1.5"/>
+  <text x="600" y="42" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" fill="#f3ead3">The ritual — no one person can open it</text>
+  <text x="600" y="66" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#b8a888">2 of 3 members · delay 10 blocks · any member can veto inside the delay</text>
+
+  <!-- step boxes -->
+  <g font-family="Georgia, serif" font-size="17" fill="#f3ead3" text-anchor="middle">
+    <g>
+      <rect x="28" y="110" width="160" height="104" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+      <text x="108" y="140" font-size="26" fill="#c9a13b">1</text>
+      <text x="108" y="168">Seal</text>
+      <text x="108" y="192" font-family="ui-monospace, monospace" font-size="10.5" fill="#b8a888">DEK split k-of-n</text>
+    </g>
+    <g>
+      <rect x="218" y="110" width="160" height="104" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+      <text x="298" y="140" font-size="26" fill="#c9a13b">2</text>
+      <text x="298" y="168">Request</text>
+      <text x="298" y="192" font-family="ui-monospace, monospace" font-size="10.5" fill="#b8a888">reason hash on chain</text>
+    </g>
+    <g>
+      <rect x="408" y="110" width="160" height="104" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+      <text x="488" y="140" font-size="26" fill="#c9a13b">3</text>
+      <text x="488" y="168">Approve × k</text>
+      <text x="488" y="192" font-family="ui-monospace, monospace" font-size="10.5" fill="#b8a888">ML-DSA-87, on chain</text>
+    </g>
+    <g>
+      <rect x="598" y="110" width="160" height="104" rx="10" fill="#3a2c10" stroke="url(#brass)" stroke-width="2"/>
+      <text x="678" y="140" font-size="26" fill="#c9a13b">4</text>
+      <text x="678" y="168">Delay</text>
+      <text x="678" y="192" font-family="ui-monospace, monospace" font-size="10.5" fill="#b8a888">10 blocks · veto open</text>
+    </g>
+    <g>
+      <rect x="788" y="110" width="160" height="104" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+      <text x="868" y="140" font-size="26" fill="#c9a13b">5</text>
+      <text x="868" y="168">Veto?</text>
+      <text x="868" y="192" font-family="ui-monospace, monospace" font-size="10.5" fill="#b8a888">1 member kills the try</text>
+    </g>
+    <g>
+      <rect x="978" y="110" width="160" height="104" rx="10" fill="#241d12" stroke="#c9a13b" stroke-width="1.5"/>
+      <text x="1058" y="140" font-size="26" fill="#c9a13b">6</text>
+      <text x="1058" y="168">Release</text>
+      <text x="1058" y="192" font-family="ui-monospace, monospace" font-size="10.5" fill="#b8a888">k reseals → DEK rebuilt</text>
+    </g>
+  </g>
+  <!-- arrows -->
+  <g stroke="#c9a13b" stroke-width="2" fill="none">
+    <line x1="188" y1="162" x2="214" y2="162" marker-end="url(#arrow)"/>
+    <line x1="378" y1="162" x2="404" y2="162" marker-end="url(#arrow)"/>
+    <line x1="568" y1="162" x2="594" y2="162" marker-end="url(#arrow)"/>
+    <line x1="758" y1="162" x2="784" y2="162" marker-end="url(#arrow)"/>
+    <line x1="948" y1="162" x2="974" y2="162" marker-end="url(#arrow)"/>
+  </g>
+  <!-- veto branch -->
+  <path d="M 868 214 L 868 252 L 298 252 L 298 218" fill="none" stroke="#c9a13b" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="583" y="272" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#b8a888">veto ends THIS request only — the secret stays sealed for a new request</text>
+  <text x="600" y="312" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#c9a13b">release() records that the delay passed and k reseals are committed — it moves no funds and reveals no secret</text>
+</svg>

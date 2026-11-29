@@ -266,7 +266,7 @@ not just the address:
 | Deploy tx | `0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf` |
 | Deploy block | 10952769 |
 | Receipt gasUsed | 2,500,000 (gas limit 5,000,000 — Diana floors receipt gasUsed at 50% of the limit) |
-| `eth_getCode` | 9,179 bytes at the address — BYTE-FOR-BYTE match with a fresh Foundry build of commit `93c9c7b` (keccak256 `0xa81317ea106c7844de7ab50daaa6f75b4f5260df4091960f29c5514a4c899cb1` on chain and in the artifact). Note: the 7,973-byte figure in earlier notes was the pre-B4 source (commit `2807a81`); B4 adds ~1,206 bytes. |
+| `eth_getCode` | 9,179 bytes at the address — BYTE-FOR-BYTE match with a fresh Foundry build of commit `93c9c7b` (keccak256 `0x65ada0965f9a9caee94c9c756c25bcca820ba890ead389b5cbcb6d6e7011817c` on chain and in the artifact). Note: the 7,973-byte figure in earlier notes was the pre-B4 source (commit `2807a81`); B4 adds ~1,206 bytes. |
 | Deployer | `0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48` (same as the first deploy) |
 | Source pinned to | commit `93c9c7b` — the HEAD at redeploy time |
 | Machine record | `probes/npm/deployment.json` (gitignored by repo convention — the committed evidence is this section + the README) |
