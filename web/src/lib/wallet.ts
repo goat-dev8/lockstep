@@ -18,20 +18,20 @@
  * giving up on the first quiet moment.
  *
  * What this module never does: hold, request or derive any ML-DSA-87 key,
- * ask for any signature, or send anything on chain. This page is READ-ONLY:
- * it shows who the connected address is, whether its ML-DSA-87 key is
- * registered (pqcKeyStatus), and the vault's live state. An approval counts
- * only as an ML-DSA-87 signature checked by pqcVerify on chain — so
- * approvals are signed with the member's ML-DSA-87 key in the CLI (or
- * QoreX, where that key lives), never here. No classical signature from
- * this page is ever presented as an approval: an approval is ML-DSA-87 on
- * chain, or it is not an approval.
+ * or send anything on chain. Approvals are ML-DSA-87 signatures checked by
+ * pqcVerify on chain: they are signed with the member's ML-DSA-87 key in
+ * the CLI, or through QoreX signArbitrary on this page (Pattern A, live
+ * since probe A passed 29 Nov 2026) — and a relayer broadcasts them, so
+ * this page itself still never sends a transaction. No classical
+ * signature from this page is ever presented as an approval: an approval
+ * is ML-DSA-87 on chain, or it is not an approval.
  *
  * No secrets in this file. No key is generated, stored or entered here.
  * All reads below are public eth_call / eth_chainId.
  */
 import { useEffect, useState } from 'react';
-import { Interface, getAddress } from 'ethers';
+import { Interface, getAddress, getBytes, hexlify } from 'ethers';
+import { bech32 } from '@scure/base';
 import {
   QOREX_DOWNLOAD_URLS,
   QOREX_RDNS as OFFICIAL_QOREX_RDNS,
@@ -52,67 +52,271 @@ export const MLDSA87_PUBKEY_LEN = 2592;
 export const MLDSA87_SIG_LEN = 4627;
 
 /* ------------------------------------------------------------------ */
-/* Pattern A gate — signArbitrary (B4, PROBE-GATED)                    */
+/* Pattern A — signArbitrary (B4, LIVE since probe A passed)           */
 /*                                                                     */
-/* The docs say signArbitrary exists from extension 0.4.0, but the    */
-/* installed @qorechain/qorex-types 0.1.0 says it is "present but      */
-/* refused in current builds: rejects with 'QoreX: signArbitrary not  */
-/* yet supported'". Nothing in this file claims a QoreX card or       */
-/* approval works until the live probe A passes (probes/day1-probe.html */
-/* + ProbeVerifier 0xd54575191095b863459119E7b853Dad50E569241). Every    */
-/* Pattern A action below is built defensively: a refusal is a human  */
-/* message, the rest of the dashboard keeps working, and no classical */
-/* signature is ever presented as an approval.                        */
+/* Day-1 probe A passed live on 29 Nov 2026: QoreX opened the sheet   */
+/* and returned a 4,627-byte ML-DSA-87 signature, verified three ways  */
+/* including on-chain pqcVerify (see the day-1 probe report). The     */
+/* installed @qorechain/qorex-types 0.1.0 still says the method is    */
+/* "present but refused in current builds" — that text is stale: the   */
+/* installed QoreX build signs. The gate is therefore LIVE, not       */
+/* PROBE-GATED.                                                        */
+/*                                                                     */
+/* Two things the probe also proved, and this module enforces:         */
+/*   1. The signer MUST be the connected account's bech32 address     */
+/*      (qor1…), read from the native lane itself (enable + getKey).   */
+/*      Passing the EVM 0x address answers "QoreX: unknown signer     */
+/*      address" before any prompt — that was the L-1 failure.        */
+/*   2. The returned signature is a HYBRID object, not a hex string:  */
+/*      { signatureType: 'ml-dsa-87-hybrid', classical: { signature:  */
+/*      <base64, 64 bytes> }, pq: { signature: <base64, 4627 bytes>   */
+/*      }, signature: <base64, 64 bytes> }. The vault verifies the    */
+/*      PQ half (pq.signature). A coin-60 (MetaMask-imported) account */
+/*      has no PQ half to give: QoreX signs with its classical        */
+/*      secp256k1 key and returns 64 bytes, which the vault rejects   */
+/*      (BadSignatureLength) — that is the T-2 mechanism. The page    */
+/*      detects it and says so plainly instead of passing a bad       */
+/*      signature on.                                                 */
+/*                                                                     */
+/* Every Pattern A action below is built defensively: a refusal is a  */
+/* human message, the rest of the dashboard keeps working, and no     */
+/* classical signature is ever presented as an approval.              */
 /* ------------------------------------------------------------------ */
 
-export const SIGN_ARBITRARY_GATE = 'PROBE-GATED' as const;
+export const SIGN_ARBITRARY_GATE = 'LIVE' as const;
 export const SIGN_ARBITRARY_PREFIX = 'qorechain-msg-v1|qorechain-diana|';
 export const SIGN_ARBITRARY_NOT_SUPPORTED_MESSAGE =
-  'QoreX refused to sign: this QoreX build does not support signArbitrary yet (“QoreX: signArbitrary not yet supported”). Nothing was signed and nothing changed. Cards and approvals through QoreX stay PROBE-GATED until the live probe passes — use the CLI with the member’s ML-DSA-87 key instead.';
+  'QoreX refused to sign: this QoreX build does not support signArbitrary yet (“QoreX: signArbitrary not yet supported”). Nothing was signed and nothing changed. Use the CLI with the member’s ML-DSA-87 key instead, or update QoreX.';
+/** A coin-60 account signed with its classical key: no ML-DSA-87 half exists, so the vault cannot accept it. */
+export const SIGN_ARBITRARY_CLASSICAL_ONLY_MESSAGE =
+  'QoreX signed with this account’s classical key — a 64-byte signature — not the 4,627-byte ML-DSA-87 signature the vault verifies. This account is a coin-60 (MetaMask-imported) account: QoreX signs its messages with secp256k1, so there is no post-quantum half to verify. The signature was not used. A member whose QoreX account is a native (coin-118) account signs the 4,627-byte ML-DSA-87 signature — if this member address lives in QoreX as a native account, switch to it in QoreX and try again; otherwise sign with the CLI using the member’s ML-DSA-87 key.';
+
+/** EVM 0x address → its qor1… bech32 form (same 20 bytes). Throws on a bad address. */
+export function evmAddressToBech32(evmAddress: string): string {
+  return bech32.encode('qor', bech32.toWords(getBytes(getAddress(evmAddress))));
+}
+
+/** qor1… bech32 address → its EVM 0x form (same 20 bytes). Throws on a bad prefix or length. */
+export function qorBech32ToEvmAddress(bech32Address: string): string {
+  const decoded = bech32.decode(bech32Address);
+  if (decoded.prefix !== 'qor') {
+    throw new Error(`Expected a qor1 address, got prefix ${decoded.prefix}.`);
+  }
+  const bytes = bech32.fromWords(decoded.words);
+  if (bytes.length !== 20) {
+    throw new Error(`Expected 20 address bytes, got ${bytes.length}.`);
+  }
+  return getAddress(hexlify(bytes));
+}
+
+/** Why a signArbitrary attempt was refused without a usable signature. */
+export type SignArbitraryRefusalReason =
+  | 'unavailable'
+  | 'not-supported'
+  | 'not-registered'
+  | 'wrong-signer'
+  | 'classical-only'
+  | 'unexpected-shape'
+  | 'wrong-length'
+  | 'user-closed'
+  | 'unknown';
 
 export type SignArbitraryResult =
-  | { status: 'signed'; signatureHex: string; supported: boolean }
-  | { status: 'refused'; message: string; supported: boolean }
-  | { status: 'unavailable'; message: string; supported: boolean };
+  | {
+      status: 'signed';
+      signatureHex: string;
+      signatureBytes: number;
+      signerBech32: string;
+      signerEvm: string;
+      supported: boolean;
+    }
+  | { status: 'refused'; message: string; reason: SignArbitraryRefusalReason; supported: boolean }
+  | { status: 'unavailable'; message: string; reason: 'unavailable'; supported: boolean };
+
+/** Thrown by normalizeQorexSignature when the wallet's answer is not a usable ML-DSA-87 signature. */
+export class QorexSignatureShapeError extends Error {
+  readonly reason: 'classical-only' | 'unexpected-shape' | 'wrong-length';
+  readonly signatureBytes?: number;
+  constructor(reason: 'classical-only' | 'unexpected-shape' | 'wrong-length', message: string, signatureBytes?: number) {
+    super(message);
+    this.name = 'QorexSignatureShapeError';
+    this.reason = reason;
+    this.signatureBytes = signatureBytes;
+  }
+}
+
+/** Decode one signature value (0x hex, base64, Uint8Array or number[]) to bytes. Throws QorexSignatureShapeError on an unrecognised shape. */
+function decodeSignatureBytes(raw: unknown): Uint8Array {
+  if (typeof raw === 'string') {
+    const s = raw.trim();
+    if (/^0x[0-9a-fA-F]+$/.test(s)) {
+      const hex = s.slice(2);
+      if (hex.length % 2 !== 0) throw new QorexSignatureShapeError('unexpected-shape', 'QoreX returned a signature with an odd hex length.');
+      const bytes = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+      return bytes;
+    }
+    if (/^[A-Za-z0-9+/]+={0,2}$/.test(s)) {
+      let bin: string;
+      try {
+        bin = atob(s);
+      } catch {
+        throw new QorexSignatureShapeError('unexpected-shape', 'QoreX returned a signature in a shape this page does not recognise.');
+      }
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+    throw new QorexSignatureShapeError('unexpected-shape', 'QoreX returned a signature in a shape this page does not recognise.');
+  }
+  if (raw instanceof Uint8Array) return raw;
+  if (Array.isArray(raw) && raw.every((n) => typeof n === 'number')) return new Uint8Array(raw as number[]);
+  throw new QorexSignatureShapeError('unexpected-shape', 'QoreX returned a signature in a shape this page does not recognise.');
+}
 
 /**
- * Ask QoreX to sign `data` with the member's ML-DSA-87 key (Pattern A).
+ * Extract the ML-DSA-87 signature (4,627 bytes) from whatever a QoreX build returns from signArbitrary.
+ * Live shape (day-1 probe A, native coin-118 account): the hybrid object — the vault verifies `pq.signature`
+ * (base64, 4,627 bytes). The top-level `signature` is the classical half (64 bytes). A coin-60 account returns
+ * only the classical half: that throws a 'classical-only' error, never a usable signature.
+ */
+export function normalizeQorexSignature(value: unknown): string {
+  const obj = value != null && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+  const pq = obj?.pq != null && typeof obj.pq === 'object' ? (obj.pq as Record<string, unknown>).signature : undefined;
+  if (pq !== undefined) {
+    const bytes = decodeSignatureBytes(pq);
+    if (bytes.length !== MLDSA87_SIG_LEN) {
+      throw new QorexSignatureShapeError(
+        'wrong-length',
+        `QoreX returned a ${bytes.length}-byte ML-DSA-87 signature, expected ${MLDSA87_SIG_LEN} bytes. The signature was not used.`,
+        bytes.length,
+      );
+    }
+    return hexlify(bytes);
+  }
+  const raw = obj && 'signature' in obj ? obj.signature : value;
+  const bytes = decodeSignatureBytes(raw);
+  if (bytes.length === MLDSA87_SIG_LEN) return hexlify(bytes);
+  if (bytes.length === 64) {
+    throw new QorexSignatureShapeError('classical-only', SIGN_ARBITRARY_CLASSICAL_ONLY_MESSAGE, bytes.length);
+  }
+  throw new QorexSignatureShapeError(
+    'wrong-length',
+    `QoreX returned a ${bytes.length}-byte signature, expected ${MLDSA87_SIG_LEN} bytes (ML-DSA-87). The signature was not used.`,
+    bytes.length,
+  );
+}
+
+/**
+ * Ask QoreX to sign `data` with the connected account's ML-DSA-87 key (Pattern A).
  * QoreX applies the "qorechain-msg-v1|qorechain-diana|" prefix itself;
  * the contract verifies prefix+data. A refusal is returned as data, never
  * thrown — the caller shows the human message and the page keeps working.
+ *
+ * The signer is resolved from the native lane itself, never from the
+ * caller's EVM address: enable + getKey return the ACTIVE QoreX account's
+ * qor1… address, and that is what signArbitrary is called with. If the
+ * active account is not the connected account, no signature is attempted —
+ * the page tells the user to switch accounts in QoreX instead.
  */
-export async function requestSignArbitrary(signer: string, data: Uint8Array): Promise<SignArbitraryResult> {
+export async function requestSignArbitrary(expectedEvmAddress: string, data: Uint8Array): Promise<SignArbitraryResult> {
   const native = getQorexNative();
   if (!native) {
-    return { status: 'unavailable', message: 'QoreX is not installed on this page — install it to sign with your PQ wallet.', supported: false };
+    return {
+      status: 'unavailable',
+      reason: 'unavailable',
+      message: 'QoreX is not installed on this page — install it to sign with your PQ wallet.',
+      supported: false,
+    };
   }
   const supported = hasCapability(native, 'signArbitrary');
+  // Resolve the signer from the native lane: the active account's qor1…
+  // address. The EVM 0x form is NOT a valid native signer (L-1).
+  let signerBech32: string;
   try {
-    // The installed types declare signArbitrary(): Promise<never> (refused
-    // in current builds). The call is still attempted — the live probe is
-    // exactly this call — and any rejection is mapped to a human message.
-    const sig = (await (native as unknown as {
-      signArbitrary: (chainId: string, signer: string, data: Uint8Array) => Promise<unknown>;
-    }).signArbitrary(DIANA_CHAIN_ID_STR, signer, data)) as string;
-    if (typeof sig !== 'string' || !sig.startsWith('0x')) {
-      return { status: 'refused', message: 'QoreX returned an unexpected signature shape. Nothing was recorded.', supported };
-    }
-    return { status: 'signed', signatureHex: sig, supported };
+    await native.enable(DIANA_CHAIN_ID_STR);
+    const key = await native.getKey(DIANA_CHAIN_ID_STR);
+    signerBech32 = key.bech32Address;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    if (/not yet supported/i.test(message)) return { status: 'refused', message: SIGN_ARBITRARY_NOT_SUPPORTED_MESSAGE, supported };
+    if ((err as { code?: number })?.code === 4001 || /rejected|denied|closed/i.test(message)) {
+      return { status: 'refused', reason: 'user-closed', message: 'You closed the QoreX prompt without signing. Nothing changed.', supported };
+    }
+    if (/unsupported chain|wrong network|not on .*testnet|chain.*mismatch/i.test(message)) {
+      return {
+        status: 'refused',
+        reason: 'unknown',
+        message: 'QoreX is not on the Diana testnet, so it will not sign for this vault. Switch to the Diana testnet in QoreX itself (a site cannot switch it for you), then try again.',
+        supported,
+      };
+    }
+    return { status: 'refused', reason: 'unknown', message: `QoreX refused to sign: ${message}`, supported };
+  }
+  let signerEvm: string;
+  try {
+    signerEvm = qorBech32ToEvmAddress(signerBech32);
+  } catch {
+    return {
+      status: 'refused',
+      reason: 'unexpected-shape',
+      message: `QoreX returned an account address this page cannot read (${signerBech32}). Reconnect QoreX and try again. Nothing was signed.`,
+      supported,
+    };
+  }
+  if (getAddress(signerEvm) !== getAddress(expectedEvmAddress)) {
+    return {
+      status: 'refused',
+      reason: 'wrong-signer',
+      message: `QoreX’s active account is ${signerEvm} (${signerBech32}), but this page is connected as ${expectedEvmAddress}. A card or approval must be signed by the connected account — switch to ${shortAddress(expectedEvmAddress)} in QoreX (or reconnect with the right account) and try again. Nothing was signed.`,
+      supported,
+    };
+  }
+  try {
+    const res = (await (native as unknown as {
+      signArbitrary: (chainId: string, signer: string, data: Uint8Array) => Promise<unknown>;
+    }).signArbitrary(DIANA_CHAIN_ID_STR, signerBech32, data)) as unknown;
+    const signatureHex = normalizeQorexSignature(res);
+    return { status: 'signed', signatureHex, signatureBytes: MLDSA87_SIG_LEN, signerBech32, signerEvm, supported };
+  } catch (err) {
+    if (err instanceof QorexSignatureShapeError) {
+      if (err.reason === 'classical-only') {
+        return { status: 'refused', reason: 'classical-only', message: SIGN_ARBITRARY_CLASSICAL_ONLY_MESSAGE, supported };
+      }
+      return { status: 'refused', reason: err.reason, message: err.message, supported };
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    if (/not yet supported/i.test(message)) return { status: 'refused', reason: 'not-supported', message: SIGN_ARBITRARY_NOT_SUPPORTED_MESSAGE, supported };
     if (/KEY_NOT_REGISTERED/i.test(message)) {
       return {
         status: 'refused',
-        message: 'QoreX refused: this account has no registered ML-DSA-87 key yet (KEY_NOT_REGISTERED). Register the key in QoreX first — the account must have sent at least one QoreX transaction.',
+        reason: 'not-registered',
+        message: 'QoreX refused: this account has no registered ML-DSA-87 key yet (KEY_NOT_REGISTERED). The key is registered the first time the account sends a transaction through QoreX — send something first, then try again.',
+        supported,
+      };
+    }
+    if (/unknown signer address/i.test(message)) {
+      return {
+        status: 'refused',
+        reason: 'wrong-signer',
+        message: `QoreX does not recognise this signer address (${signerBech32}). The page passes the connected account’s qor1… address — if you still see this, reconnect QoreX and try again. Nothing was signed.`,
         supported,
       };
     }
     if ((err as { code?: number })?.code === 4001 || /rejected|denied|closed/i.test(message)) {
-      return { status: 'refused', message: 'You closed the QoreX prompt without signing. Nothing changed.', supported };
+      return { status: 'refused', reason: 'user-closed', message: 'You closed the QoreX prompt without signing. Nothing changed.', supported };
     }
-    return { status: 'refused', message: `QoreX refused to sign: ${message}`, supported };
+    return { status: 'refused', reason: 'unknown', message: `QoreX refused to sign: ${message}`, supported };
   }
+}
+
+/** Plain words for why a pqcKeyStatus is not eligible to approve — mirrors the vault's _verifyMemberSignature checks. */
+export function describePqcIneligibility(pqc: PqcKeyStatus): string {
+  const problems: string[] = [];
+  if (!pqc.registered) problems.push('no post-quantum key registered for this address on Diana yet');
+  if (pqc.registered && pqc.algorithmId !== MLDSA87_ALGORITHM_ID) problems.push(`registered key uses algorithm ${pqc.algorithmId} (${pqc.algorithmName}), not ML-DSA-87`);
+  if (pqc.registered && pqc.pubkeyBytes !== MLDSA87_PUBKEY_LEN) problems.push(`registered pubkey is ${pqc.pubkeyBytes} bytes, not ${MLDSA87_PUBKEY_LEN}`);
+  if (pqc.registered && !pqc.possessionProven) problems.push('registered ML-DSA-87 key, possession NOT proven');
+  return problems.length > 0 ? problems.join('; ') : 'key status is eligible';
 }
 
 /** The card data a member hands to signArbitrary (contract cardMessage format). */
@@ -160,11 +364,11 @@ declare global {
 /* ------------------------------------------------------------------ */
 /* QoreX native lane (official helper) — present? what can it do?      */
 /*                                                                     */
-/* The native lane is where an ML-DSA-87 signature could come from    */
-/* (signArbitrary). Per @qorechain/qorex-types 0.1.0 that method is    */
-/* NOT yet supported — it rejects before any prompt — so the page      */
-/* reports it as unavailable and points at the CLI instead of         */
-/* pretending the wallet can sign the approval today.                 */
+/* The native lane is where an ML-DSA-87 signature comes from
+   (signArbitrary). Per @qorechain/qorex-types 0.1.0 that method is
+   declared "NOT yet supported" — the declaration is stale: day-1 probe A
+   passed live on 29 Nov 2026 against the installed QoreX build, so the
+   page attempts the call and reports the real outcome.             */
 /* ------------------------------------------------------------------ */
 
 export interface NativeLaneStatus {

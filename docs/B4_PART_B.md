@@ -239,22 +239,35 @@ returns canonical data
    `'abandon '×23 + 'art'` — `'abandon '×23 + 'about'` is INVALID
    (checksum fails).
 
-## 6. PROBE-GATED — Pattern A (`signArbitrary`)
+## 6. Pattern A (`signArbitrary`) — LIVE since probe A passed (29 Nov 2026)
 
-The documented conflict stands: the docs say the capability exists from
-extension 0.4.0, but installed `@qorechain/qorex-types@0.1.0` says verbatim
+The documented conflict is resolved: the docs say the capability exists from
+extension 0.4.0, installed `@qorechain/qorex-types@0.1.0` still says verbatim
 "Present but refused in current builds: rejects with 'QoreX: signArbitrary
-not yet supported'". Everything Pattern A is built defensively:
+not yet supported'" — but day-1 probe A passed live on 29 Nov 2026 against
+the installed QoreX build (4,627-byte ML-DSA-87 signature, verified three
+ways including on-chain `pqcVerify`). The types text is stale; the gate is
+`LIVE` and the Pattern A panel carries a LIVE tag. Everything Pattern A
+is still built defensively:
 
 - A refusal is a human message; the rest of the dashboard keeps working.
-- No QoreX card or approval is claimed anywhere until the live probe A
-  passes (`probes/day1-probe.html` + ProbeVerifier
-  `0xd54575191095b863459119E7b853Dad50E569241`).
+- No QoreX card or approval is claimed anywhere until a signature is
+  returned and (for the chain step) a tx hash exists.
 - The contract, CLI and relayer paths for cards/approvals are proven live
   with CLI-produced ML-DSA-87 signatures (§3) — only the **QoreX signing
-  step** is gated, not the on-chain verification.
-- The `SIGN_ARBITRARY_GATE` in `web/src/lib/wallet.ts` stays `PROBE-GATED`,
-  and the Pattern A panel keeps its PROBE-GATED tag.
+  step** was gated, and it is gated no longer.
+- The `SIGN_ARBITRARY_GATE` in `web/src/lib/wallet.ts` is `LIVE`.
+
+Two probe findings the code enforces: the signer must be the connected
+account's bech32 (`qor1…`) address read from the native lane itself
+(`enable` + `getKey`) — passing the EVM `0x` address answers "QoreX:
+unknown signer address" (L-1). And the returned signature is a hybrid
+object: the vault verifies `pq.signature` (4,627 bytes); a coin-60
+(MetaMask-imported) account returns only the 64-byte classical half,
+which the page refuses with the reason instead of passing on (T-2).
+Approvals are never attempted for an account that cannot make them:
+membership + registered ML-DSA-87 key + proof of possession are checked
+first (the same checks the vault enforces).
 
 ## 7. Gaps and TODOs
 

@@ -325,7 +325,7 @@ export default function AppPage() {
               {address ? <Tag kind="LIVE" title="Address and chain read from the connected wallet on this visit; key status read live from the PQC precompile." /> : <Tag kind="ILLUSTRATION" title="No wallet is connected yet, so nothing here is chain data." />}
             </div>
             <p className="lk-small" style={{ marginTop: 6 }}>
-              <b>Read-only — approvals are signed with your ML-DSA-87 key in the CLI / QoreX.</b> This page never asks for a signature and never sends a transaction. An approval counts only as an ML-DSA-87 signature checked by pqcVerify on chain.
+              <b>Read-only — approvals are signed with your ML-DSA-87 key in the CLI / QoreX.</b> This panel never asks for a signature and never sends a transaction. The member-card panel below can ask QoreX to sign a card or an approval — signing moves no funds, and a relayer broadcasts the signature; nothing goes on chain until then.
             </p>
             <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
               QoreX is detected by EIP-6963 (<span className="lk-mono">rdns network.qore.qorex</span>) or <span className="lk-mono">window.qorex.evm</span>. QoreX never sets <span className="lk-mono">window.ethereum</span>, so this page never assumes it — any other injected wallet is only a generic fallback. Connecting reveals only the public address. No wallet yet? <a href={QOREX_CHROME_DOWNLOAD_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Get QoreX (Chrome Web Store) ↗</a>
@@ -362,7 +362,7 @@ export default function AppPage() {
                 {nativeLane.present && (
                   <p className="lk-small lk-muted" style={{ marginTop: 10 }}>
                     QoreX native lane detected. Capabilities: {nativeLane.capabilities.length > 0 ? nativeLane.capabilities.join(', ') : 'none declared by this build'}.
-                    {' '}ML-DSA signing from the native lane (signArbitrary) is {nativeLane.signArbitrarySupported ? 'declared by this build' : 'not yet supported in this build — approvals go through the CLI'}.
+                    {' '}ML-DSA signing from the native lane (signArbitrary) is live — probe A passed on 29 Nov 2026 with a 4,627-byte ML-DSA-87 signature verified on chain{ nativeLane.signArbitrarySupported ? ' (advertised by this build)' : ' (not advertised by this build, but the call is attempted anyway)'}.
                   </p>
                 )}
               </div>
@@ -423,7 +423,7 @@ export default function AppPage() {
                         registered: {String(pqc.registered)} · algorithmId: {pqc.algorithmId} ({pqc.algorithmName}) · pubkey: {pqc.pubkeyHex === '0x' ? '0x (none)' : `${pqc.pubkeyHex.slice(0, 34)}… (${pqc.pubkeyBytes.toLocaleString('en-US')} bytes)`} · possessionProven: {String(pqc.possessionProven)}
                       </p>
                       {!pqc.eligible && (
-                        <p className="lk-small lk-muted">On-chain approval needs a registered ML-DSA-87 key (algorithmId 1, 2,592-byte pubkey, possession proven). Registering a key is done from QoreX itself, not from this site. To approve a request, sign with the member&apos;s ML-DSA-87 key in the CLI — this page cannot approve for you.</p>
+                        <p className="lk-small lk-muted">On-chain approval needs a registered ML-DSA-87 key (algorithmId 1, 2,592-byte pubkey, possession proven). Registering a key is done from QoreX itself, not from this site. Once this address is eligible, approve below with QoreX — or sign with the member&apos;s ML-DSA-87 key in the CLI.</p>
                       )}
                     </div>
                   )}
@@ -500,7 +500,7 @@ export default function AppPage() {
             </div>
             <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
               Whether the connected address is a member of the live secret, which member it is, and which pending requests it has already approved on chain.
-              Read-only — to approve or veto, use the CLI with the member&apos;s ML-DSA-87 key.
+              Read-only — to approve, use QoreX in the member-card panel below (when eligible) or the CLI with the member&apos;s ML-DSA-87 key.
             </p>
             {!address && (
               <p className="lk-small" style={{ marginTop: 12 }}>Connect QoreX above to see your membership and pending requests.</p>
@@ -527,7 +527,7 @@ export default function AppPage() {
                   <p key={pr.id} className="lk-small" style={{ marginTop: 6 }}>
                     Request <b className="lk-nums">#{pr.id}</b> — {pr.approvalCount} approval{pr.approvalCount === 1 ? '' : 's'} so far, expires block <span className="lk-nums">{pr.expiryBlock.toLocaleString('en-US')}</span>
                     {pr.requestedByMe ? ' · requested by you' : ''}
-                    {m.isMember ? (pr.hasApproved ? ' · you have approved this request on chain ✓' : ' · you have NOT approved this request yet — approve from the CLI with your ML-DSA-87 key') : ''}
+                    {m.isMember ? (pr.hasApproved ? ' · you have approved this request on chain ✓' : ' · you have NOT approved this request yet — approve below with QoreX (member card panel) or from the CLI with your ML-DSA-87 key') : ''}
                   </p>
                 ))}
               </div>
@@ -535,7 +535,7 @@ export default function AppPage() {
           </section>
 
           {/* B4: member card + key file + no-QoreX member (Pattern A / C) */}
-          <B4Panels address={address} membership={membership} nativeLane={nativeLane} />
+          <B4Panels address={address} membership={membership} nativeLane={nativeLane} pqc={pqc} />
 
           {/* Demo secret */}
           <section className="lk-panel" aria-label="Demo secret status">

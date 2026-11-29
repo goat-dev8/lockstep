@@ -9,9 +9,11 @@
  * a live QoreX connection — that path needs the real extension and is not
  * covered here (see the delivery report).
  *
- * There is deliberately no signing test here: this page never asks for a
- * signature. An approval counts only as an ML-DSA-87 signature checked by
- * pqcVerify on chain, signed in the CLI / QoreX.
+ * There is deliberately no signing test here: the member-card panel below
+ * can ask QoreX to sign (Pattern A, live since probe A passed), but only
+ * with the real extension installed; the wallet panel itself never asks
+ * for a signature. An approval counts only as an ML-DSA-87 signature
+ * checked by pqcVerify on chain, signed in the CLI / QoreX.
  */
 import { expect, test } from '@playwright/test';
 

@@ -1,9 +1,10 @@
 /**
  * Unit tests for web/src/lib/wallet.ts — provider picking, human error
- * messages, live pqcKeyStatus decoding, live vault-state decoding and
- * live my-membership reads.
+ * messages, live pqcKeyStatus decoding, live vault-state decoding, live
+ * my-membership reads, and the Pattern A signArbitrary path (native-lane
+ * bech32 signer, hybrid-signature parsing, classical-only refusal).
  *
- * This page is READ-ONLY: there is deliberately no signing test here.
+ * The signing tests use a fake window.qorex.native — no wallet, no chain.
  * An approval counts only as an ML-DSA-87 signature checked by pqcVerify
  * on chain; no classical signature from this page is ever presented as
  * an approval.
@@ -23,10 +24,17 @@ import {
   fetchApproveMessageData,
   buildCardData,
   requestSignArbitrary,
+  normalizeQorexSignature,
+  evmAddressToBech32,
+  qorBech32ToEvmAddress,
+  describePqcIneligibility,
+  QorexSignatureShapeError,
   SIGN_ARBITRARY_PREFIX,
+  SIGN_ARBITRARY_GATE,
   shortAddress,
   walletErrorMessage,
   type ProviderDetail,
+  type PqcKeyStatus,
   type VaultState,
 } from './wallet';
 
@@ -237,6 +245,10 @@ describe('B4: Pattern A gate + card data', () => {
     if (res.status === 'unavailable') expect(res.message).toContain('not installed');
   });
 
+  it('the Pattern A gate is LIVE: probe A passed 29 Nov 2026', () => {
+    expect(SIGN_ARBITRARY_GATE).toBe('LIVE');
+  });
+
   it('fetchMyCard decodes getCard (exists + hash + block)', async () => {
     const iface = new Interface([
       'function getCard(address member) view returns (bytes32 kemPubkeyHash, uint256 registeredAt, bool exists)',
@@ -272,5 +284,203 @@ describe('B4: Pattern A gate + card data', () => {
     );
     const out = await fetchApproveMessageData(0);
     expect(Buffer.from(out.slice(2), 'hex').toString('utf8')).toBe(data);
+  });
+});
+
+describe('bech32 address conversion', () => {
+  it('the connected account maps EVM ↔ qor1 and back (L-1 signer)', () => {
+    expect(evmAddressToBech32('0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48')).toBe('qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz');
+    expect(qorBech32ToEvmAddress('qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz')).toBe('0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48');
+  });
+
+  it('a non-qor prefix throws instead of guessing', async () => {
+    const { bech32 } = await import('@scure/base');
+    const other = bech32.encode('cosmos', bech32.toWords(new Uint8Array(20).fill(1)));
+    expect(() => qorBech32ToEvmAddress(other)).toThrow(/qor1/);
+    expect(() => qorBech32ToEvmAddress('not-an-address')).toThrow();
+  });
+});
+
+describe('normalizeQorexSignature (probe-A hybrid shape)', () => {
+  const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+  const hybrid = () => ({
+    signatureType: 'ml-dsa-87-hybrid',
+    classical: { keyType: 'secp256k1', publicKey: b64(new Uint8Array(33)), signature: b64(new Uint8Array(64).fill(1)) },
+    pq: { algorithmId: 1, signature: b64(new Uint8Array(4627).fill(2)) },
+    pub_key: { type: 'tendermint/PubKeySecp256k1', value: b64(new Uint8Array(33)) },
+    signature: b64(new Uint8Array(64).fill(1)),
+  });
+
+  it('takes the PQ half (4,627 bytes) from the hybrid object, not the 64-byte classical half', () => {
+    const hex = normalizeQorexSignature(hybrid());
+    expect(hex.startsWith('0x')).toBe(true);
+    expect((hex.length - 2) / 2).toBe(4627);
+    expect(hex).toBe('0x' + '02'.repeat(4627));
+  });
+
+  it('a classical-only answer throws classical-only, never a usable signature', () => {
+    const classicalOnly = { signatureType: 'secp256k1', signature: b64(new Uint8Array(64).fill(1)) };
+    let caught: unknown;
+    try {
+      normalizeQorexSignature(classicalOnly);
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(QorexSignatureShapeError);
+    expect((caught as QorexSignatureShapeError).reason).toBe('classical-only');
+    expect((caught as Error).message).toContain('coin-60');
+  });
+
+  it('a 0x hex string of 4,627 bytes passes through', () => {
+    expect(normalizeQorexSignature('0x' + 'ab'.repeat(4627))).toBe('0x' + 'ab'.repeat(4627));
+  });
+
+  it('a wrong-length signature throws wrong-length', () => {
+    let caught: unknown;
+    try {
+      normalizeQorexSignature('0x' + 'ab'.repeat(100));
+    } catch (e) {
+      caught = e;
+    }
+    expect((caught as QorexSignatureShapeError).reason).toBe('wrong-length');
+  });
+
+  it('garbage throws unexpected-shape', () => {
+    expect(() => normalizeQorexSignature('hello world')).toThrow(QorexSignatureShapeError);
+    expect(() => normalizeQorexSignature(42)).toThrow(QorexSignatureShapeError);
+  });
+});
+
+describe('requestSignArbitrary with a fake QoreX native lane', () => {
+  const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+  const hybrid = () => ({
+    signatureType: 'ml-dsa-87-hybrid',
+    classical: { keyType: 'secp256k1', publicKey: b64(new Uint8Array(33)), signature: b64(new Uint8Array(64).fill(1)) },
+    pq: { algorithmId: 1, signature: b64(new Uint8Array(4627).fill(2)) },
+    signature: b64(new Uint8Array(64).fill(1)),
+  });
+  const CONNECTED_EVM = '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48';
+  const CONNECTED_BECH32 = 'qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz';
+
+  function installFakeQorex(native: unknown) {
+    // getQorexNative() gates on window.addEventListener existing (hasWindow).
+    vi.stubGlobal('window', { qorex: { native }, addEventListener: () => {}, removeEventListener: () => {} });
+  }
+
+  function fakeNative(overrides: Record<string, unknown> = {}) {
+    return {
+      isQoreX: true,
+      capabilities: ['signArbitrary'],
+      enable: vi.fn(async () => undefined),
+      getKey: vi.fn(async () => ({
+        name: 'QoreX',
+        algo: 'secp256k1',
+        pubKey: [],
+        address: [],
+        bech32Address: CONNECTED_BECH32,
+        isNanoLedger: false,
+      })),
+      signDirect: vi.fn(async () => undefined),
+      signArbitrary: vi.fn(async () => hybrid()),
+      ...overrides,
+    };
+  }
+
+  it('L-1: calls signArbitrary with the bech32 signer, never the EVM address', async () => {
+    const native = fakeNative();
+    installFakeQorex(native);
+    const res = await requestSignArbitrary(CONNECTED_EVM, new TextEncoder().encode('lockstep-card-v1|9800|…'));
+    expect(res.status).toBe('signed');
+    if (res.status !== 'signed') throw new Error('expected signed');
+    expect(res.signerBech32).toBe(CONNECTED_BECH32);
+    expect(res.signatureBytes).toBe(4627);
+    expect(native.signArbitrary).toHaveBeenCalledWith('qorechain-diana', CONNECTED_BECH32, expect.any(Uint8Array));
+    const signerArg = (native.signArbitrary as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][1];
+    expect(signerArg).not.toContain('0x');
+  });
+
+  it('T-2: a different active account refuses without signing (wrong-signer)', async () => {
+    const native = fakeNative({
+      getKey: vi.fn(async () => ({
+        name: 'QoreX',
+        algo: 'secp256k1',
+        pubKey: [],
+        address: [],
+        bech32Address: 'qor1lx7d8zz9dqe9gypag5ff6ku3695n78f6lrzqng',
+        isNanoLedger: false,
+      })),
+    });
+    installFakeQorex(native);
+    const res = await requestSignArbitrary(CONNECTED_EVM, new TextEncoder().encode('x'));
+    expect(res.status).toBe('refused');
+    if (res.status !== 'refused') throw new Error('expected refused');
+    expect(res.reason).toBe('wrong-signer');
+    expect(native.signArbitrary).not.toHaveBeenCalled();
+  });
+
+  it('T-2: a 64-byte classical answer refuses as classical-only (coin-60)', async () => {
+    const native = fakeNative({
+      signArbitrary: vi.fn(async () => ({ signatureType: 'secp256k1', signature: b64(new Uint8Array(64).fill(1)) })),
+    });
+    installFakeQorex(native);
+    const res = await requestSignArbitrary(CONNECTED_EVM, new TextEncoder().encode('x'));
+    expect(res.status).toBe('refused');
+    if (res.status !== 'refused') throw new Error('expected refused');
+    expect(res.reason).toBe('classical-only');
+    expect(res.message).toContain('coin-60');
+  });
+
+  it('KEY_NOT_REGISTERED refuses as not-registered', async () => {
+    const native = fakeNative({
+      signArbitrary: vi.fn(async () => {
+        throw new Error('QoreX: KEY_NOT_REGISTERED');
+      }),
+    });
+    installFakeQorex(native);
+    const res = await requestSignArbitrary(CONNECTED_EVM, new TextEncoder().encode('x'));
+    expect(res.status).toBe('refused');
+    if (res.status !== 'refused') throw new Error('expected refused');
+    expect(res.reason).toBe('not-registered');
+  });
+
+  it('an "unknown signer address" refusal is mapped to wrong-signer in words', async () => {
+    const native = fakeNative({
+      signArbitrary: vi.fn(async () => {
+        throw new Error('QoreX: unknown signer address');
+      }),
+    });
+    installFakeQorex(native);
+    const res = await requestSignArbitrary(CONNECTED_EVM, new TextEncoder().encode('x'));
+    expect(res.status).toBe('refused');
+    if (res.status !== 'refused') throw new Error('expected refused');
+    expect(res.reason).toBe('wrong-signer');
+    expect(res.message).toContain('qor1');
+  });
+});
+
+describe('describePqcIneligibility', () => {
+  const eligible: PqcKeyStatus = {
+    registered: true,
+    algorithmId: 1,
+    algorithmName: 'ML-DSA-87',
+    pubkeyHex: '0x' + 'ab'.repeat(2592),
+    pubkeyBytes: 2592,
+    possessionProven: true,
+    eligible: true,
+    source: 'live',
+  };
+
+  it('an eligible key has nothing to complain about', () => {
+    expect(describePqcIneligibility(eligible)).toBe('key status is eligible');
+  });
+
+  it('an unregistered address says so', () => {
+    expect(describePqcIneligibility({ ...eligible, registered: false, algorithmId: 0, pubkeyHex: '0x', pubkeyBytes: 0, possessionProven: false, eligible: false })).toContain(
+      'no post-quantum key registered',
+    );
+  });
+
+  it('a registered key without possession proven names the missing proof', () => {
+    expect(describePqcIneligibility({ ...eligible, possessionProven: false, eligible: false })).toContain('possession NOT proven');
   });
 });

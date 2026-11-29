@@ -3,10 +3,19 @@
  * (Pattern C) and the no-QoreX member (Pattern C).
  *
  * Honesty rules for this whole file:
- * - Every Pattern A action is PROBE-GATED until the live probe A passes.
+ * - Pattern A signing is LIVE since day-1 probe A passed on 29 Nov 2026
+ *   (QoreX returned a 4,627-byte ML-DSA-87 signature, verified on chain).
  *   A QoreX refusal is shown as a human message; the rest of the page
  *   keeps working; nothing here claims a card or approval is on chain
  *   until a tx hash exists.
+ * - No classical signature is ever presented as an approval. Approvals
+ *   are ML-DSA-87 signatures checked by pqcVerify on chain, or they are
+ *   not approvals. A 64-byte classical signature from a coin-60 account
+ *   is refused with the reason, never passed on.
+ * - An approval is never attempted for an account that cannot make it:
+ *   the signer must be a vault member with a registered ML-DSA-87 key
+ *   and proof of possession (the same checks the vault enforces) —
+ *   otherwise the page says so and no signature is requested.
  * - No classical signature is ever presented as an approval. Approvals
  *   are ML-DSA-87 signatures checked by pqcVerify on chain, or they are
  *   not approvals.
@@ -19,6 +28,7 @@ import { Tag } from './bits';
 import { VAULT } from '../lib/live';
 import {
   buildCardData,
+  describePqcIneligibility,
   fetchApproveMessageData,
   fetchCardMessageData,
   fetchMyCard,
@@ -27,6 +37,7 @@ import {
   type MemberCard,
   type MyMembership,
   type NativeLaneStatus,
+  type PqcKeyStatus,
 } from '../lib/wallet';
 import {
   b64encode,
@@ -66,10 +77,12 @@ export function B4Panels({
   address,
   membership,
   nativeLane,
+  pqc,
 }: {
   address: string | null;
   membership: MyMembership[] | null;
   nativeLane: NativeLaneStatus;
+  pqc: PqcKeyStatus | null;
 }) {
   /* --- browser identity (Pattern C), memory only --- */
   const [identity, setIdentity] = useState<BrowserIdentity | null>(null);
@@ -205,16 +218,36 @@ export function B4Panels({
     setSignNote(null);
     setRelayerCommand(null);
     try {
+      // No signature is attempted for an approval this account cannot make
+      // (T-2): the vault enforces the same checks on chain, so the page
+      // checks them first — membership, then a registered ML-DSA-87 key
+      // with proof of possession — and refuses in words when they fail.
+      const mine = (membership ?? []).find((m) => m.pending.some((p) => p.id === requestId));
+      if (!mine || !mine.isMember || mine.memberIndex === null) {
+        setSignError(
+          `This address is not a member of the secret behind request #${requestId}, so it cannot approve it. No signature was attempted. Connect the wallet of a member, or approve with the member’s ML-DSA-87 key in the CLI.`,
+        );
+        return;
+      }
+      if (!pqc) {
+        setSignError(
+          'The live key status for this address has not loaded yet, so this page cannot check whether an approval would count on chain. Wait for the key status above to load, then try again — or approve with the member’s ML-DSA-87 key in the CLI.',
+        );
+        return;
+      }
+      if (!pqc.eligible) {
+        setSignError(
+          `This address cannot approve on chain yet: ${describePqcIneligibility(pqc)}. The vault enforces the same check and would refuse the approval. No signature was attempted. Register the ML-DSA-87 key with proof of possession in QoreX, or approve with the member’s ML-DSA-87 key in the CLI.`,
+        );
+        return;
+      }
       const dataHex = await fetchApproveMessageData(requestId);
       const data = getBytes(dataHex);
       const res = await requestSignArbitrary(address, data);
       if (res.status === 'signed') {
-        const memberIdx = membership
-          ?.flatMap((m) => m.pending.filter((p) => p.id === requestId).map(() => m.memberIndex))
-          .find((i) => i !== null && i !== undefined);
         setSignNote(`QoreX signed approval for request #${requestId}. It is NOT on chain yet — a relayer must broadcast it (command below).`);
         setRelayerCommand(
-          `node relay-vault.mjs approve ${VAULT.address} ${requestId} ${memberIdx ?? '?'} ${res.signatureHex}`,
+          `node relay-vault.mjs approve ${VAULT.address} ${requestId} ${mine.memberIndex} ${res.signatureHex}`,
         );
       } else {
         setSignError(res.message);
@@ -312,21 +345,23 @@ export function B4Panels({
 
   return (
     <>
-      {/* Member card + QoreX approvals (Pattern A, PROBE-GATED) */}
+      {/* Member card + QoreX approvals (Pattern A, LIVE since probe A passed) */}
       <section className="lk-panel" id="b4-pattern-a" aria-label="Member card and approvals with QoreX">
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
           <h2>Member card &amp; approvals with QoreX</h2>
-          <Tag kind="PROBE-GATED" title="signArbitrary is refused by the installed QoreX build until the live probe A passes. Nothing here claims a card or approval is on chain." />
+          <Tag kind="LIVE" title="Day-1 probe A passed live 29 Nov 2026: QoreX opened the sign sheet and returned a 4,627-byte ML-DSA-87 signature, verified on chain. Nothing here claims a card or approval is on chain." />
         </div>
         <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
           QoreX refuses KEM registration from sites, so the page makes the ML-KEM-1024 key and QoreX signs the card — the vault stores the card
           only after <span className="lk-mono">pqcVerify</span> + proof of possession. Approvals work the same way: QoreX signs, a relayer broadcasts,
-          the contract counts only valid ML-DSA-87 signatures. Until probe A passes live, QoreX refuses to sign and these buttons say so plainly.
+          the contract counts only valid ML-DSA-87 signatures. Signing is live: probe A passed on 29 Nov 2026, with QoreX returning a 4,627-byte
+          ML-DSA-87 signature verified on chain. One limit stays: an account imported from MetaMask (coin 60) signs with its classical key
+          (64 bytes), which the vault will not accept — a member needs their native QoreX account, or the CLI.
         </p>
         <p className="lk-small" style={{ marginTop: 8 }}>
           QoreX native lane: {nativeLane.present ? `present (capabilities: ${nativeLane.capabilities.join(', ') || 'none announced'})` : 'not detected on this page'}
           {' · '}signArbitrary advertised: <b>{nativeLane.signArbitrarySupported ? 'yes' : 'no'}</b>
-          {' · '}Gate: <b>{SIGN_ARBITRARY_GATE}</b>
+          {' · '}Gate: <b>{SIGN_ARBITRARY_GATE}</b> — probe A passed 29 Nov 2026
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <button type="button" className="lk-btn lk-btn--primary" onClick={doSignCard} disabled={!address || !identity || signBusy}>
@@ -338,6 +373,12 @@ export function B4Panels({
         </div>
         {!address && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Connect QoreX above to sign a card.</p>}
         {address && !identity && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Generate a browser identity below first — the card binds your page-made KEM key to this QoreX address.</p>}
+        {address && pqc && !pqc.eligible && (
+          <p className="lk-small lk-muted" style={{ marginTop: 8 }}>
+            Key status: {describePqcIneligibility(pqc)} — so the vault will refuse to register this card on chain until that is fixed.
+            QoreX can still sign (the signature is real), but the relayer step will fail until then.
+          </p>
+        )}
         {cardNote && <p className="lk-small" style={{ marginTop: 8 }}>{cardNote}</p>}
         {card?.exists && (
           <p className="lk-small lk-mono" style={{ marginTop: 4, wordBreak: 'break-all' }}>KEM hash {card.kemPubkeyHash} · block {card.registeredAt}</p>

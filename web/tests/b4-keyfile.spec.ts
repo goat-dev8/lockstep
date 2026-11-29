@@ -55,11 +55,13 @@ test('key file: a wrong passphrase does not open the file', async ({ page }) => 
   await expect(page.locator('#b4-keyfile [role="alert"]')).toContainText('Wrong passphrase', { timeout: 30_000 });
 });
 
-test('Pattern A panel states the probe gate and the native lane honestly', async ({ page }) => {
+test('Pattern A panel states the live gate and the native lane honestly', async ({ page }) => {
   await page.goto('/app');
   await expect(page.getByRole('heading', { name: 'Member card & approvals with QoreX' })).toBeVisible();
   await expect(page.getByText('signArbitrary advertised: no')).toBeVisible();
-  await expect(page.getByText('Gate: PROBE-GATED')).toBeVisible();
+  // Probe A passed live 29 Nov 2026 — the gate is LIVE, not PROBE-GATED.
+  await expect(page.getByText('Gate: LIVE')).toBeVisible();
+  await expect(page.getByText('probe A passed 29 Nov 2026')).toBeVisible();
   // No wallet is connected, so the card button stays disabled rather than
   // pretending a signature is possible.
   await expect(page.getByRole('button', { name: 'Sign my card with QoreX' })).toBeDisabled();
