@@ -39,7 +39,7 @@ async function ethCall(to: string, data: string): Promise<string> {
 }
 
 test('Pattern C: fresh browser identity registers, cards, and approves live on Diana', async ({ page }) => {
-  await page.goto('/app');
+  await page.goto('/app#act');
 
   // 1. Generate the identity in the page and export the key file.
   await page.getByLabel('Key file passphrase').fill('test-passphrase-123');

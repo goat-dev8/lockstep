@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 test('key file: generate identity, decryption check, download, re-import', async ({ page }) => {
-  await page.goto('/app');
+  await page.goto('/app#act');
   await expect(page.getByRole('heading', { name: 'Key file — your decryption key' })).toBeVisible();
 
   await page.getByLabel('Key file passphrase').fill('test-passphrase-123');
@@ -40,7 +40,7 @@ test('key file: generate identity, decryption check, download, re-import', async
 });
 
 test('key file: a wrong passphrase does not open the file', async ({ page }) => {
-  await page.goto('/app');
+  await page.goto('/app#act');
   await page.getByLabel('Key file passphrase').fill('test-passphrase-123');
   await page.getByRole('button', { name: 'Generate my browser identity' }).click();
   await expect(page.locator('#b4-keyfile [role="status"]')).toContainText('Browser identity generated', { timeout: 30_000 });
@@ -56,7 +56,7 @@ test('key file: a wrong passphrase does not open the file', async ({ page }) => 
 });
 
 test('Pattern A panel states the live gate and the native lane honestly', async ({ page }) => {
-  await page.goto('/app');
+  await page.goto('/app#act');
   await expect(page.getByRole('heading', { name: 'Member card & approvals with QoreX' })).toBeVisible();
   await expect(page.getByText('signArbitrary advertised: no')).toBeVisible();
   // Probe A passed live 29 Nov 2026 — the gate is LIVE, not PROBE-GATED.

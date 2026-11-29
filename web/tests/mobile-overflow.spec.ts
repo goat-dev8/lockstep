@@ -15,6 +15,8 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test('/app stays 390px wide and the summary counts every request', async ({ page }) => {
   await page.goto('/app');
+  // The live vault table lives on the Vault tab.
+  await page.getByRole('tab', { name: 'Vault' }).click();
   // The live vault panel reads Diana with eth_call; give the chain read time.
   await page.waitForSelector('.lk-table', { timeout: 60_000 });
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth), { timeout: 10_000 }).toBe(390);
@@ -31,6 +33,8 @@ test('/app stays 390px wide and the summary counts every request', async ({ page
   const wrap = page.locator('.lk-tablewrap');
   await expect(wrap).toBeVisible();
   expect(await wrap.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  // The Pattern C "Vault address" input lives on the Actions tab.
+  await page.getByRole('tab', { name: 'Actions' }).click();
   const vaultInput = page.getByLabel('Vault address');
   const box = await vaultInput.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(391);

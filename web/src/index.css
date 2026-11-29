@@ -635,6 +635,26 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 /* Flow stepper — four tumblers on a brass rail. The rail fill is driven by
    --lk-fill (done steps / 4) and animates with transform only. */
 .lk-flowpanel { margin-top: 28px; }
+
+/* Dashboard tabs (30 Nov 2026): one flow per tab, deep-linkable #anchors.
+   The bar sticks under the fixed nav (66px) so the visitor never scrolls
+   back up to switch flows. Panels stay mounted and are only hidden, so
+   wallet input and action forms keep their state across tab switches. */
+.lk-tabs { position: sticky; top: 66px; z-index: 40; display: flex; gap: 8px; padding: 14px 0 12px; margin-top: 24px; background: var(--lk-paper); border-bottom: 1px solid var(--lk-line); overflow-x: auto; scrollbar-width: none; }
+.lk-tabs::-webkit-scrollbar { display: none; }
+.lk-tabs [role="tab"] { flex: none; min-height: 44px; padding: 10px 20px; border-radius: 999px; border: 1px solid var(--lk-line); background: var(--lk-surface); color: var(--lk-ink); font: inherit; font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+.lk-tabs [role="tab"]:hover { border-color: var(--lk-brass); }
+.lk-tabs [role="tab"][aria-selected="true"] { background: var(--lk-ink); color: var(--lk-paper); border-color: var(--lk-ink); box-shadow: inset 0 -3px 0 var(--lk-brass); }
+/* All four tabs fit side by side at 390px — no scrolling the bar to
+   reach Proof. */
+@media (max-width: 640px) {
+  .lk-tabs { gap: 6px; }
+  .lk-tabs [role="tab"] { padding: 8px 12px; font-size: 0.9rem; }
+}
+.lk-tabpanel[hidden] { display: none; }
+.lk-tabpanel { padding-top: 20px; }
+/* Sections inside a tab scroll clear of the fixed nav + sticky tab bar. */
+.lk-tabpanel section[id], .lk-tabpanel [id] { scroll-margin-top: 150px; }
 .lk-flow { position: relative; list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .lk-flow__rail { position: absolute; top: 22px; left: 12.5%; right: 12.5%; height: 2px; }
 .lk-flow__rail-track { position: absolute; inset: 0; background: #e8e2d2; border-radius: 999px; }

@@ -19,6 +19,7 @@ import { expect, test } from '@playwright/test';
 
 test('wallet connect button is present and reports no wallet when none is installed', async ({ page }) => {
   await page.goto('/app');
+  await page.getByRole('tab', { name: 'Vault' }).click();
   const connect = page.getByRole('button', { name: /Connect (QoreX|wallet)/ });
   await expect(connect).toBeVisible();
   await connect.click();
@@ -27,16 +28,19 @@ test('wallet connect button is present and reports no wallet when none is instal
 
 test('page states its no-keys rule and shows the one-minute judge path', async ({ page }) => {
   await page.goto('/app');
-  await expect(page.getByText('This panel never asks for your keys.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Check it in one minute' })).toBeVisible();
   await expect(page.getByText('1 · Connect QoreX', { exact: true })).toBeVisible();
   await expect(page.getByText('2 · See the live vault state', { exact: true })).toBeVisible();
   await expect(page.getByText('3 · Check my membership', { exact: true })).toBeVisible();
   await expect(page.getByText('4 · Do something real', { exact: true })).toBeVisible();
+  // The wallet panel lives on the Vault tab.
+  await page.getByRole('tab', { name: 'Vault' }).click();
+  await expect(page.getByText('This panel never asks for your keys.')).toBeVisible();
 });
 
 test('vault actions panel renders and asks to connect first', async ({ page }) => {
   await page.goto('/app');
+  await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(page.getByRole('heading', { name: 'Do something real — create, request, release' })).toBeVisible();
   await expect(page.getByText('Connect a wallet above to use these actions.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create secret on chain' })).toBeVisible();
@@ -46,6 +50,7 @@ test('vault actions panel renders and asks to connect first', async ({ page }) =
 
 test('live vault panel renders live requests and the membership panel asks to connect', async ({ page }) => {
   await page.goto('/app');
+  await page.getByRole('tab', { name: 'Vault' }).click();
   await expect(page.getByRole('heading', { name: 'Live vault state' })).toBeVisible();
   // Live read from Diana: requests on chain at delivery time. If the vault
   // gains requests this number grows — assert only that a count rendered.

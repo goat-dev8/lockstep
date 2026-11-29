@@ -5,6 +5,7 @@ import { Nav } from '../components/Nav';
 import { B4Panels } from '../components/B4Panels';
 import { VaultActions } from '../components/VaultActions';
 import { FlowStepper, type FlowInput } from '../components/flow';
+import { APP_TABS, sectionIdForHash, tabForHash, type AppTabId } from '../components/AppTabs';
 import { ProofBand } from '../components/ProofBand';
 import { VaultDial } from '../components/VaultDial';
 import { fetchPqcParams, snapshot, useChainHeight, QUORUM, VAULT } from '../lib/live';
@@ -291,6 +292,94 @@ export default function AppPage() {
     return () => { alive = false; };
   }, [address, vaultLive.data, chain.block]);
 
+  /* --- Dashboard tabs (30 Nov 2026): one flow per tab, deep-linkable.
+     Panels stay mounted and are only hidden, so wallet input and action
+     forms keep their state across tab switches. The active tab is the URL
+     hash: a tab anchor (#vault) opens its tab, a section anchor (#wallet)
+     opens the tab holding that section and scrolls to it, and back/forward
+     works through the hashchange listener. */
+  const [activeTab, setActiveTab] = useState<AppTabId>(() => tabForHash(window.location.hash));
+  const activeTabRef = useRef(activeTab);
+  const tabBarRef = useRef<HTMLDivElement>(null);
+  /* Where to scroll once the newly active panel is laid out. */
+  const pendingScrollRef = useRef<{ kind: 'section' | 'tabs'; id?: string } | null>(null);
+  const scrollToSection = useCallback((id: string) => {
+    const el = document.getElementById(id);
+    /* Hidden panels have no layout — only scroll when the target is shown. */
+    if (el && el.offsetParent !== null) el.scrollIntoView({ block: 'start' });
+  }, []);
+  const scrollToTabBar = useCallback(() => {
+    tabBarRef.current?.scrollIntoView({ block: 'start' });
+  }, []);
+  const applyHash = useCallback((hash: string) => {
+    const next = tabForHash(hash);
+    const section = sectionIdForHash(hash);
+    if (next !== activeTabRef.current) {
+      pendingScrollRef.current = section ? { kind: 'section', id: section } : { kind: 'tabs' };
+      activeTabRef.current = next;
+      setActiveTab(next);
+    } else if (section) {
+      scrollToSection(section);
+    } else if (hash) {
+      scrollToTabBar();
+    }
+  }, [scrollToSection, scrollToTabBar]);
+  /* A deep link on load scrolls after first paint, when the right panel is shown. */
+  useEffect(() => {
+    if (!window.location.hash) return;
+    const t = window.setTimeout(() => applyHash(window.location.hash), 0);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const onHash = () => applyHash(window.location.hash);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [applyHash]);
+  useEffect(() => {
+    const p = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    if (!p) return;
+    const t = window.setTimeout(() => {
+      if (p.kind === 'section' && p.id) scrollToSection(p.id);
+      else scrollToTabBar();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [activeTab, scrollToSection, scrollToTabBar]);
+  const goToTab = useCallback((id: AppTabId) => {
+    if (window.location.hash === `#${id}`) { scrollToTabBar(); return; }
+    window.location.hash = id; // hashchange switches the tab + scrolls
+  }, [scrollToTabBar]);
+  const onTabKeyDown = useCallback((e: React.KeyboardEvent, idx: number) => {
+    let next: number | null = null;
+    if (e.key === 'ArrowRight') next = (idx + 1) % APP_TABS.length;
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + APP_TABS.length) % APP_TABS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = APP_TABS.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    const id = APP_TABS[next].id;
+    goToTab(id);
+    document.getElementById(`tab-${id}`)?.focus();
+  }, [goToTab]);
+  /* In-page anchors inside this page (the flow stepper's step links):
+     a section in another tab must open that tab first — a plain anchor
+     jump would land on a hidden section. External links are untouched. */
+  const onMainClick = useCallback((e: React.MouseEvent) => {
+    const a = (e.target as HTMLElement).closest('a[href^="#"]') as HTMLAnchorElement | null;
+    if (!a) return;
+    const hash = a.getAttribute('href') ?? '';
+    if (!sectionIdForHash(hash) && !APP_TABS.some((t) => `#${t.id}` === hash)) return;
+    e.preventDefault();
+    if (window.location.hash === hash) {
+      const section = sectionIdForHash(hash);
+      if (section) scrollToSection(section);
+      else scrollToTabBar();
+      return;
+    }
+    window.location.hash = hash; // hashchange switches the tab + scrolls
+  }, [scrollToSection, scrollToTabBar]);
+
   /* Flow stepper input — every state is read live on this visit. */
   const flowInput: FlowInput = {
     connected: address !== null,
@@ -304,7 +393,7 @@ export default function AppPage() {
   return (
     <div>
       <Nav />
-      <main className="lk-app" id="main">
+      <main className="lk-app" id="main" onClick={onMainClick}>
         <header className="lk-apphero" data-dark>
           <div className="lk-wrap lk-apphero__in">
             <div className="lk-apphero__copy">
@@ -328,6 +417,28 @@ export default function AppPage() {
         </header>
 
         <div className="lk-wrap">
+          {/* Dashboard tabs — one flow per tab, deep-linkable #anchors.
+              The hero above stays put; only the navigation changes. */}
+          <div className="lk-tabs" ref={tabBarRef} role="tablist" aria-label="Vault dashboard sections">
+            {APP_TABS.map((t, i) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-selected={activeTab === t.id}
+                aria-controls={`panel-${t.id}`}
+                tabIndex={activeTab === t.id ? 0 : -1}
+                onClick={() => goToTab(t.id)}
+                onKeyDown={(e) => onTabKeyDown(e, i)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Overview — the one-minute check, the proof band, the chain cards. */}
+          <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden={activeTab !== 'overview'} className="lk-tabpanel">
           {/* The journey through this page — numbered steps with real states.
               Step labels are the exact strings the e2e suite asserts on. */}
           <section className="lk-panel lk-flowpanel" id="flow-stepper" aria-label="One-minute check">
@@ -370,7 +481,10 @@ export default function AppPage() {
               <Tag kind={paramsSource === 'live' ? 'LIVE' : 'SNAPSHOT'} title={paramsSource === 'live' ? 'Read from /qorechain/pqc/v1/params on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} />
             </div>
           </div>
+          </div>
 
+          {/* Vault — wallet, live vault state, my membership. */}
+          <div role="tabpanel" id="panel-vault" aria-labelledby="tab-vault" hidden={activeTab !== 'vault'} className="lk-tabpanel">
           {/* Wallet + live vault, side by side on desktop — the two panels
               a visitor reads together. min-w-0 on both children: the live
               table's 648px min-width must not blow the grid track out. */}
@@ -621,7 +735,10 @@ export default function AppPage() {
               </div>
             ))}
           </section>
+          </div>
 
+          {/* Actions — vault actions + member card / key file / no-QoreX member. */}
+          <div role="tabpanel" id="panel-act" aria-labelledby="tab-act" hidden={activeTab !== 'act'} className="lk-tabpanel">
           {/* Vault actions — create / request / release from the connected wallet */}
           <VaultActions
             address={address}
@@ -634,12 +751,15 @@ export default function AppPage() {
 
           {/* B4: member card + key file + no-QoreX member (Pattern A / C) */}
           <B4Panels address={address} membership={membership} nativeLane={nativeLane} pqc={pqc} provider={connectedProvider} onDiana={onDiana} />
+          </div>
 
+          {/* Proof — audit trail, staged walkthrough, registry. */}
+          <div role="tabpanel" id="panel-proof" aria-labelledby="tab-proof" hidden={activeTab !== 'proof'} className="lk-tabpanel">
           {/* Demo secret + members — the STAGED walkthrough (ILLUSTRATION,
               not the live secret). Collapsed by default: the live vault
               state above is the real story; the staged demo is one click
               away for anyone who wants the example. */}
-          <details className="lk-panel lk-walkthrough">
+          <details className="lk-panel lk-walkthrough" id="walkthrough">
             <summary className="lk-walkthrough__summary">
               <span><b>Walkthrough — staged demo</b> <span className="lk-muted">· secret-01 and its three members</span></span>
               <Tag kind="ILLUSTRATION" title="Walkthrough data. The vault is deployed and live requests exist — see Live vault state above." />
@@ -714,7 +834,7 @@ export default function AppPage() {
           {/* Audit trail — LIVE events from eth_getLogs, newest first.
               The staged walkthrough rows sit underneath, labelled
               ILLUSTRATION, and are never presented as chain data. */}
-          <section className="lk-panel" aria-label="Audit trail">
+          <section className="lk-panel" id="audit-trail" aria-label="Audit trail">
             <div className="lk-panel__head">
               <h2>Audit trail</h2>
               {vaultEvents.status === 'live' && (
@@ -764,7 +884,7 @@ export default function AppPage() {
           </section>
 
           {/* Registry status */}
-          <section className="lk-panel" aria-label="Registry status">
+          <section className="lk-panel" id="registry" aria-label="Registry status">
             <h2>Multisig registry</h2>
             <FactRows label="Registry status" rows={[
               { label: 'Vault', value: <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address}</a>, status: <Tag kind="LIVE" title="Deployed, verified by eth_getCode" /> },
@@ -779,6 +899,7 @@ export default function AppPage() {
               <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Open the Diana explorer ↗</a>
             </p>
           </section>
+          </div>
         </div>
       </main>
     </div>
