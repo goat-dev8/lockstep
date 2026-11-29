@@ -71,12 +71,15 @@ export const MLDSA87_SIG_LEN = 4627;
 /*      { signatureType: 'ml-dsa-87-hybrid', classical: { signature:  */
 /*      <base64, 64 bytes> }, pq: { signature: <base64, 4627 bytes>   */
 /*      }, signature: <base64, 64 bytes> }. The vault verifies the    */
-/*      PQ half (pq.signature). A coin-60 (MetaMask-imported) account */
-/*      has no PQ half to give: QoreX signs with its classical        */
-/*      secp256k1 key and returns 64 bytes, which the vault rejects   */
-/*      (BadSignatureLength) — that is the T-2 mechanism. The page    */
-/*      detects it and says so plainly instead of passing a bad       */
-/*      signature on.                                                 */
+/*      PQ half (pq.signature). The TOP-LEVEL `signature` field is    */
+/*      the 64-byte classical half — that is the trap: reading it     */
+/*      instead of pq.signature is what produced the T-2 "64-byte     */
+/*      signature" failure. A coin-60 (MetaMask-imported) account     */
+/*      CAN produce the ML-DSA-87 half: verified live 29 Nov 2026,    */
+/*      its pq.signature passes on-chain pqcVerify (tampered message  */
+/*      fails). The requirement is the signature itself, never the    */
+/*      account's coin type — so the page never refuses a coin-60     */
+/*      account, and refuses only an answer with no ML-DSA-87 half.  */
 /*                                                                     */
 /* Every Pattern A action below is built defensively: a refusal is a  */
 /* human message, the rest of the dashboard keeps working, and no     */
@@ -87,9 +90,9 @@ export const SIGN_ARBITRARY_GATE = 'LIVE' as const;
 export const SIGN_ARBITRARY_PREFIX = 'qorechain-msg-v1|qorechain-diana|';
 export const SIGN_ARBITRARY_NOT_SUPPORTED_MESSAGE =
   'QoreX refused to sign: this QoreX build does not support signArbitrary yet (“QoreX: signArbitrary not yet supported”). Nothing was signed and nothing changed. Use the CLI with the member’s ML-DSA-87 key instead, or update QoreX.';
-/** A coin-60 account signed with its classical key: no ML-DSA-87 half exists, so the vault cannot accept it. */
+/** QoreX returned only the 64-byte classical half, with no ML-DSA-87 half for the vault to verify. */
 export const SIGN_ARBITRARY_CLASSICAL_ONLY_MESSAGE =
-  'QoreX signed with this account’s classical key — a 64-byte signature — not the 4,627-byte ML-DSA-87 signature the vault verifies. This account is a coin-60 (MetaMask-imported) account: QoreX signs its messages with secp256k1, so there is no post-quantum half to verify. The signature was not used. A member whose QoreX account is a native (coin-118) account signs the 4,627-byte ML-DSA-87 signature — if this member address lives in QoreX as a native account, switch to it in QoreX and try again; otherwise sign with the CLI using the member’s ML-DSA-87 key.';
+  'QoreX returned only a 64-byte classical signature, with no ML-DSA-87 half for the vault to verify. The signature was not used. If this account has no registered ML-DSA-87 key yet, that is the likely cause — the key is registered the first time the account sends a transaction through QoreX, so send something first and try again. Otherwise sign with the CLI using the member’s ML-DSA-87 key.';
 
 /** EVM 0x address → its qor1… bech32 form (same 20 bytes). Throws on a bad address. */
 export function evmAddressToBech32(evmAddress: string): string {
@@ -177,8 +180,9 @@ function decodeSignatureBytes(raw: unknown): Uint8Array {
 /**
  * Extract the ML-DSA-87 signature (4,627 bytes) from whatever a QoreX build returns from signArbitrary.
  * Live shape (day-1 probe A, native coin-118 account): the hybrid object — the vault verifies `pq.signature`
- * (base64, 4,627 bytes). The top-level `signature` is the classical half (64 bytes). A coin-60 account returns
- * only the classical half: that throws a 'classical-only' error, never a usable signature.
+ * (base64, 4,627 bytes). The top-level `signature` is the classical half (64 bytes) and must never be read
+ * as the signature — that mis-read is the T-2 trap. A coin-60 account's `pq.signature` verifies on chain
+ * too (proven live 29 Nov 2026), so no account type is refused; only an answer with no ML-DSA-87 half is.
  */
 export function normalizeQorexSignature(value: unknown): string {
   const obj = value != null && typeof value === 'object' ? (value as Record<string, unknown>) : null;

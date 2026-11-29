@@ -328,7 +328,7 @@ describe('normalizeQorexSignature (probe-A hybrid shape)', () => {
     }
     expect(caught).toBeInstanceOf(QorexSignatureShapeError);
     expect((caught as QorexSignatureShapeError).reason).toBe('classical-only');
-    expect((caught as Error).message).toContain('coin-60');
+    expect((caught as Error).message).toContain('no ML-DSA-87 half');
   });
 
   it('a 0x hex string of 4,627 bytes passes through', () => {
@@ -387,6 +387,9 @@ describe('requestSignArbitrary with a fake QoreX native lane', () => {
   }
 
   it('L-1: calls signArbitrary with the bech32 signer, never the EVM address', async () => {
+    // The signer here IS the coin-60 account (qor1h8zf7…) — and the hybrid
+    // PQ half still yields a signed 4,627-byte result. Coin type is never
+    // a reason to refuse; only a missing ML-DSA-87 half is (T-2).
     const native = fakeNative();
     installFakeQorex(native);
     const res = await requestSignArbitrary(CONNECTED_EVM, new TextEncoder().encode('lockstep-card-v1|9800|…'));
@@ -418,7 +421,7 @@ describe('requestSignArbitrary with a fake QoreX native lane', () => {
     expect(native.signArbitrary).not.toHaveBeenCalled();
   });
 
-  it('T-2: a 64-byte classical answer refuses as classical-only (coin-60)', async () => {
+  it('T-2: a 64-byte classical-only answer refuses as classical-only (no ML-DSA-87 half)', async () => {
     const native = fakeNative({
       signArbitrary: vi.fn(async () => ({ signatureType: 'secp256k1', signature: b64(new Uint8Array(64).fill(1)) })),
     });
@@ -427,7 +430,7 @@ describe('requestSignArbitrary with a fake QoreX native lane', () => {
     expect(res.status).toBe('refused');
     if (res.status !== 'refused') throw new Error('expected refused');
     expect(res.reason).toBe('classical-only');
-    expect(res.message).toContain('coin-60');
+    expect(res.message).toContain('no ML-DSA-87 half');
   });
 
   it('KEY_NOT_REGISTERED refuses as not-registered', async () => {

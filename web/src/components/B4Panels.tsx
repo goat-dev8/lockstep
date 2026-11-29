@@ -10,8 +10,9 @@
  *   until a tx hash exists.
  * - No classical signature is ever presented as an approval. Approvals
  *   are ML-DSA-87 signatures checked by pqcVerify on chain, or they are
- *   not approvals. A 64-byte classical signature from a coin-60 account
- *   is refused with the reason, never passed on.
+ *   not approvals. A 64-byte classical-only answer (no ML-DSA-87 half)
+ *   is refused with the reason, never passed on — but no account type
+ *   is refused: a coin-60 account's ML-DSA-87 half verifies on chain.
  * - An approval is never attempted for an account that cannot make it:
  *   the signer must be a vault member with a registered ML-DSA-87 key
  *   and proof of possession (the same checks the vault enforces) —
@@ -355,8 +356,9 @@ export function B4Panels({
           QoreX refuses KEM registration from sites, so the page makes the ML-KEM-1024 key and QoreX signs the card — the vault stores the card
           only after <span className="lk-mono">pqcVerify</span> + proof of possession. Approvals work the same way: QoreX signs, a relayer broadcasts,
           the contract counts only valid ML-DSA-87 signatures. Signing is live: probe A passed on 29 Nov 2026, with QoreX returning a 4,627-byte
-          ML-DSA-87 signature verified on chain. One limit stays: an account imported from MetaMask (coin 60) signs with its classical key
-          (64 bytes), which the vault will not accept — a member needs their native QoreX account, or the CLI.
+          ML-DSA-87 signature verified on chain. The signature QoreX returns is a hybrid object — the vault verifies the ML-DSA-87 half
+          (4,627 bytes), not the 64-byte classical half beside it. A coin-60 (MetaMask-imported) account can sign it too: its ML-DSA-87
+          half verifies on chain, as long as the account has a registered ML-DSA-87 key.
         </p>
         <p className="lk-small" style={{ marginTop: 8 }}>
           QoreX native lane: {nativeLane.present ? `present (capabilities: ${nativeLane.capabilities.join(', ') || 'none announced'})` : 'not detected on this page'}

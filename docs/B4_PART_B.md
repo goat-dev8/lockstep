@@ -261,10 +261,15 @@ is still built defensively:
 Two probe findings the code enforces: the signer must be the connected
 account's bech32 (`qor1…`) address read from the native lane itself
 (`enable` + `getKey`) — passing the EVM `0x` address answers "QoreX:
-unknown signer address" (L-1). And the returned signature is a hybrid
-object: the vault verifies `pq.signature` (4,627 bytes); a coin-60
-(MetaMask-imported) account returns only the 64-byte classical half,
-which the page refuses with the reason instead of passing on (T-2).
+unknown signer address" (L-1), and signing with a bech32 that is not the
+ACTIVE QoreX account is refused the same way. And the returned signature
+is a hybrid object: the vault verifies `pq.signature` (4,627 bytes) —
+the top-level `signature` field is the 64-byte classical half and must
+never be read as the signature (that mis-read is the T-2 trap). A
+coin-60 (MetaMask-imported) account CAN produce the ML-DSA-87 half:
+verified live 29 Nov 2026, its `pq.signature` passes on-chain
+`pqcVerify` (tampered message fails) — so no account type is refused;
+only an answer with no ML-DSA-87 half is refused, with the reason.
 Approvals are never attempted for an account that cannot make them:
 membership + registered ML-DSA-87 key + proof of possession are checked
 first (the same checks the vault enforces).
