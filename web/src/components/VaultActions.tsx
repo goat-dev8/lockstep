@@ -216,11 +216,12 @@ export function VaultActions({
         <h2>Do something real — create, request, release</h2>
         <Tag kind="LIVE" title="These buttons send real transactions from your connected wallet to the deployed vault. No key is ever typed into this page." />
       </div>
-      <p className="lk-panel__lead">Create a secret, open a request for it, and release it — all from this page. Approvals, vetoes and re-seals need a member&apos;s ML-DSA-87 signature, so they live in the QoreX panel below.</p>
+      <p className="lk-panel__lead">Create, request, release — all from this page.</p>
       <FactRows label="Vault action facts" rows={[
         { label: 'Broadcast', value: 'Your connected wallet sends the transaction and pays the gas (~750,000 gas per request / release; createSecret 1,500,000 gas).' },
         { label: 'Demo placeholders', value: 'Random hashes make a real on-chain secret you can run end to end — but nobody can decrypt it. A real sealed secret still comes from the CLI, where the shares are actually sealed.' },
         { label: 'Delay', value: `The live secret’s delay is ${liveDelay} blocks. New secrets default to it.` },
+        { label: 'Approvals', value: 'Approvals, vetoes and re-seals need a member’s ML-DSA-87 signature — they live in the QoreX panel below.' },
       ]} />
       {!canSend && (
         <p className="lk-small lk-muted" style={{ marginTop: 10 }}>
@@ -301,11 +302,15 @@ export function VaultActions({
           <span>{busy === 'request' ? 'Opening…' : 'Open request on chain'}</span>
         </button>
       </div>
-      <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Expiry is set to the live block + delay + 100 blocks — the request must outlive the delay, or the vault refuses it.</p>
+      <FactRows label="Request expiry" rows={[
+        { label: 'Expiry', value: 'Live block + delay + 100 blocks — the request must outlive the delay, or the vault refuses it.' },
+      ]} />
 
       {/* Release */}
       <h3 style={{ marginTop: 22 }}>3 · Release a request</h3>
-      <p className="lk-small lk-muted" style={{ marginTop: 6 }}>Anyone may release, but only after the delay has passed and k re-seals are committed. The vault enforces both on chain.</p>
+      <FactRows label="Release rule" rows={[
+        { label: 'Release rule', value: 'Anyone may release — only after the delay and k re-seals. The vault enforces both on chain.' },
+      ]} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8, alignItems: 'center' }}>
         <label className="lk-small">
           Request{' '}

@@ -534,8 +534,7 @@ export function B4Panels({
         {address && !identity && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Generate a browser identity below first — the card binds your page-made KEM key to this QoreX address.</p>}
         {address && pqc && !pqc.eligible && (
           <p className="lk-small lk-muted" style={{ marginTop: 8 }}>
-            Key status: {describePqcIneligibility(pqc)} — so the vault will refuse to register this card on chain until that is fixed.
-            QoreX can still sign (the signature is real), but the broadcast will fail until then.
+            Key status: {describePqcIneligibility(pqc)} — the vault will refuse this card until that is fixed. QoreX can still sign, but the broadcast will fail until then.
           </p>
         )}
         {cardNote && <p className="lk-small" style={{ marginTop: 8 }}>{cardNote}</p>}
@@ -557,7 +556,12 @@ export function B4Panels({
         )}
         {myInDelay.length > 0 && (
           <div style={{ marginTop: 14 }}>
-            <p className="lk-small"><b>Requests in delay — veto or re-seal</b> — the delay is the 10-block window where any member can veto. A veto ends the request; a re-seal commits your share to the requester.</p>
+            <p className="lk-small"><b>Requests in delay — veto or re-seal</b></p>
+            <FactRows label="Requests in delay" rows={[
+              { label: 'Delay', value: '10-block window — any member can veto.' },
+              { label: 'Veto', value: 'Ends the request.' },
+              { label: 'Re-seal', value: 'Commits your share to the requester.' },
+            ]} />
             {myInDelay.map((p) => (
               <p key={p.id} className="lk-small" style={{ marginTop: 6 }}>
                 Request <b className="lk-nums">#{p.id}</b> (you are member {p.memberIndex + 1} · release at block <span className="lk-nums">{p.releaseBlock.toLocaleString('en-US')}</span>){' '}
@@ -594,7 +598,10 @@ export function B4Panels({
                 <span>Sign re-seal with QoreX</span>
               </button>
             </div>
-            <p className="lk-small lk-muted" style={{ marginTop: 6 }}>Only a member who approved the request can re-seal it, once. The envelope itself is built off chain (CLI reseal step) — this page only signs its hash.</p>
+            <FactRows label="Re-seal rules" rows={[
+              { label: 'Who', value: 'Only a member who approved this request, once.' },
+              { label: 'Envelope', value: 'Built off chain (CLI reseal step) — this page only signs its hash.' },
+            ]} />
           </div>
         )}
         {signNote && <p role="status" className="lk-small" style={{ marginTop: 10 }}>{signNote}</p>}
@@ -611,7 +618,10 @@ export function B4Panels({
             </button>
             {!provider && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Connect a wallet above to broadcast — the signature is real, but nothing can send it yet.</p>}
             {provider && !onDiana && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>The connected wallet is not on Diana (9800) — switch networks above before broadcasting.</p>}
-            <p className="lk-small lk-muted" style={{ marginTop: 8 }}>The broadcasting wallet pays the gas (~750,000 gas per approve / veto / re-seal). The vault verifies your ML-DSA-87 signature — the broadcaster can never forge it, only send it.</p>
+            <FactRows label="Broadcast gas" rows={[
+              { label: 'Gas', value: '~750,000 gas per approve / veto / re-seal — paid by the broadcasting wallet.' },
+              { label: 'Safety', value: 'The vault verifies your ML-DSA-87 signature — the broadcaster can never forge it, only send it.' },
+            ]} />
             <p className="lk-small lk-mono" style={{ marginTop: 8, wordBreak: 'break-all' }}>CLI fallback (needs the repo and a funded relayer key): <code>{pendingBroadcast.cliCommand}</code></p>
           </div>
         )}

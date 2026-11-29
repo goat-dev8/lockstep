@@ -507,10 +507,19 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-facts__row { display: grid; grid-template-columns: minmax(104px, 168px) minmax(0, 1fr) 148px; gap: 6px 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--lk-line); }
 .lk-facts__row:last-child { border-bottom: 0; }
 .lk-facts__label { font-size: 0.85rem; color: var(--lk-muted); }
-.lk-facts__value { min-width: 0; overflow-wrap: anywhere; font-size: 0.98rem; text-wrap: pretty; }
+.lk-facts__value { min-width: 0; overflow-wrap: break-word; font-size: 0.98rem; text-wrap: pretty; }
 .lk-facts__status { text-align: right; }
 .lk-facts__status .lk-tag, .lk-facts__status .lk-pill { white-space: nowrap; }
-@media (max-width: 640px) { .lk-facts__row { grid-template-columns: minmax(88px, 112px) minmax(0, 1fr) 118px; gap: 4px 10px; padding: 9px 0; } .lk-facts__status .lk-tag { font-size: 10px; padding: 3px 7px; } }
+/* Phones: a 3-column row squeezes the value to ~70px, so words split
+   mid-word ("membe/rship"). Stack instead — label + chip on one line,
+   value full-width below. The chip stays in its fixed right column. */
+@media (max-width: 640px) {
+  .lk-facts__row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 0; }
+  .lk-facts__label { grid-column: 1; grid-row: 1; }
+  .lk-facts__status { grid-column: 2; grid-row: 1; }
+  .lk-facts__value { grid-column: 1 / -1; grid-row: 2; }
+  .lk-facts__status .lk-tag { font-size: 10px; padding: 3px 7px; }
+}
 /* Panel head: title left, status chip right — one layout in every panel. */
 .lk-panel__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
 .lk-panel__head h2 { margin-bottom: 0; }
