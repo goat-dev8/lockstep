@@ -45,8 +45,11 @@ test('Pattern C: fresh browser identity registers, cards, and approves live on D
   await page.getByLabel('Key file passphrase').fill('test-passphrase-123');
   await page.getByRole('button', { name: 'Generate my browser identity' }).click();
   await expect(page.locator('#b4-keyfile [role="status"]')).toContainText('Browser identity generated in this page', { timeout: 60_000 });
-  const identityText = (await page.locator('#b4-keyfile .lk-facts__row', { hasText: 'Identity' }).first().textContent()) ?? '';
-  const cosmos = identityText.match(/qor1[0-9a-z]+/)?.[0];
+  // The status line carries the full generated address (the Identity row
+  // also shows it, but its label is ambiguous in a hasText match: the
+  // Recovery row mentions "identity" too).
+  const statusText = (await page.locator('#b4-keyfile [role="status"]').textContent()) ?? '';
+  const cosmos = statusText.match(/qor1[0-9a-z]+/)?.[0];
   expect(cosmos, 'page shows a qor1 address').toBeTruthy();
 
   const downloadPromise = page.waitForEvent('download');

@@ -49,7 +49,9 @@ test('live vault panel renders live requests and the membership panel asks to co
   await expect(page.getByRole('heading', { name: 'Live vault state' })).toBeVisible();
   // Live read from Diana: requests on chain at delivery time. If the vault
   // gains requests this number grows — assert only that a count rendered.
-  await expect(page.getByText(/request(s)? on chain/)).toBeVisible({ timeout: 30_000 });
+  // Scoped to #live-vault: the same phrase also appears in the one-minute
+  // step ("every request on chain") and in the Vault actions buttons.
+  await expect(page.locator('#live-vault').getByText(/request(s)? on chain/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'My membership' })).toBeVisible();
   await expect(page.getByText('Connect QoreX above to see your membership and pending requests.')).toBeVisible();
 });

@@ -21,7 +21,7 @@ test('/app stays 390px wide and the summary counts every request', async ({ page
   const counts = await page.locator('#live-vault .lk-facts__row').evaluateAll((rows) => {
     const get = (label: string) => {
       const row = rows.find((r) => r.querySelector('.lk-facts__label')?.textContent?.trim() === label);
-      return Number(row?.querySelector('.lk-facts__value')?.textContent?.replace(/\D/g, '') ?? NaN);
+      return Number(row?.querySelector('.lk-facts__value')?.textContent?.match(/\d+/)?.[0] ?? NaN);
     };
     return { total: get('Requests'), pending: get('Pending'), delay: get('In delay'), released: get('Released'), vetoed: get('Vetoed') };
   });
