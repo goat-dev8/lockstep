@@ -1,5 +1,19 @@
-import { animate, motion, useInView, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+
+/**
+ * Count — renders the real figure from the first paint, always.
+ *
+ * It used to count up from 0 when scrolled into view, but the count-up never
+ * reached its value in screenshots: every figure on the page read 0. A
+ * figure that can read 0 is a wrong figure, so there is no animation here —
+ * the value is the value, immediately, on every paint. (The live block
+ * height still updates every 15s via the hook that owns it.)
+ */
+export function Count({ to, className, format = (n: number) => Math.round(n).toLocaleString('en-US') }: {
+  to: number; className?: string; format?: (n: number) => string;
+}) {
+  return <span className={className}>{format(to)}</span>;
+}
 
 export type TagKind = 'LIVE' | 'RECORDED' | 'ILLUSTRATION' | 'SNAPSHOT';
 
@@ -10,22 +24,6 @@ export function Tag({ kind, title }: { kind: TagKind; title?: string }) {
       {kind === 'SNAPSHOT' ? 'Recorded snapshot' : kind[0] + kind.slice(1).toLowerCase()}
     </span>
   );
-}
-
-export function Count({ to, className, format = (n: number) => Math.round(n).toLocaleString('en-US') }: {
-  to: number; className?: string; format?: (n: number) => string;
-}) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const seen = useInView(ref, { once: true, amount: 0.6 });
-  const still = useReducedMotion();
-  const [val, setVal] = useState(still ? to : 0);
-  useEffect(() => {
-    if (!seen) return;
-    if (still) { setVal(to); return; }
-    const controls = animate(0, to, { duration: 1.6, ease: [0.16, 1, 0.3, 1], onUpdate: setVal });
-    return () => controls.stop();
-  }, [seen, to, still]);
-  return <span ref={ref} className={className}>{format(val)}</span>;
 }
 
 /** Word-by-word masked headline rise; full phrase stays in aria-label. */

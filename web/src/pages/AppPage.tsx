@@ -2,20 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag } from '../components/bits';
 import { Nav } from '../components/Nav';
-import { fetchPqcParams, snapshot, useChainHeight } from '../lib/live';
+import { fetchPqcParams, snapshot, useChainHeight, QUORUM, VAULT } from '../lib/live';
 
 const EXPLORER = 'https://explore.qore.network';
 
+/* Chain parameter names, translated once: the chain calls ML-DSA-87
+   "dilithium5" and hybrid mode "required" — the page shows the human name
+   first and the raw chain name beside it, so the two never disagree. */
+const ALGO_NAME: Record<string, string> = { dilithium5: 'ML-DSA-87' };
+
 /* THE walkthrough state — one object, read by the secret card, the members
    list and the audit trail below. Nothing on this page may disagree with it:
-   2 approvals (member 1 + member 2) met the 2-of-3 quorum, the delay is
-   running with 100 blocks left, and nothing is released yet.
+   2 of 3 members approved (member 1 + member 2), meeting the 2-of-3 quorum,
+   the delay is running with 100 blocks left, and nothing is released yet.
+   The vault IS deployed (see VAULT) — but no live vault event exists yet,
+   so this whole walkthrough is a staged demo (ILLUSTRATION), not chain data.
    Defined first: ENVELOPES and AUDIT below read it at module load. */
 const WALKTHROUGH = {
-  quorum: 2,
+  members: QUORUM.members,
+  quorum: QUORUM.needed,
   approvedMembers: [1, 2],
-  delayBlocks: 100,
-  delayRemaining: 100,
+  delayBlocks: QUORUM.delayBlocks,
+  delayRemaining: QUORUM.delayBlocks,
   state: 'In delay',
   released: false,
 };
@@ -74,7 +82,7 @@ export default function AppPage() {
           </div>
 
           <div className="lk-notice" role="status">
-            <b>Sandbox — not real.</b> The demo secret below is a sandbox credential created for this demo, not a real production credential. The vault contract is not deployed yet, so every vault figure on this page is a walkthrough (<Tag kind="ILLUSTRATION" title="Walkthrough data. Turns LIVE when the vault contract is deployed." />) except the chain height, which is read live.
+            <b>Sandbox — not real.</b> The demo secret below is a sandbox credential created for this demo, not a real production credential. LockstepVault is deployed at <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">0x207b05a5…</a> (block {VAULT.deployBlock.toLocaleString('en-US')}, verified by eth_getCode) — but no SecretCreated, RequestOpened, Approved, Veto or Released tx exists on it yet, so every vault figure on this page is a staged walkthrough (<Tag kind="ILLUSTRATION" title="Walkthrough data. Turns LIVE when a real request runs on the deployed vault and events are read with eth_getLogs." />) except the chain height, which is read live.
           </div>
 
           {/* Live chain cards */}
@@ -91,12 +99,14 @@ export default function AppPage() {
             </div>
             <div className="lk-card">
               <div className="lk-card__label">Signature algorithm</div>
-              <div className="lk-card__value" style={{ fontSize: '1.4rem' }}>{String(p.default_signature_algo_name)}</div>
+              <div className="lk-card__value" style={{ fontSize: '1.4rem' }}>{ALGO_NAME[String(p.default_signature_algo_name)] ?? String(p.default_signature_algo_name)}</div>
+              <div className="lk-small lk-muted">chain parameter name: {String(p.default_signature_algo_name)}</div>
               <Tag kind={paramsSource === 'live' ? 'LIVE' : 'SNAPSHOT'} title={paramsSource === 'live' ? 'Read from /qorechain/pqc/v1/params on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} />
             </div>
             <div className="lk-card">
               <div className="lk-card__label">Hybrid signature mode</div>
-              <div className="lk-card__value" style={{ fontSize: '1.4rem' }}>{String(p.hybrid_signature_mode_name)}</div>
+              <div className="lk-card__value" style={{ fontSize: '1.4rem' }}>{String(p.hybrid_signature_mode_name) === 'required' ? 'Required' : String(p.hybrid_signature_mode_name)}</div>
+              <div className="lk-small lk-muted">Hybrid signatures are mandatory — classical-only is not accepted (no classical fallback).</div>
               <Tag kind={paramsSource === 'live' ? 'LIVE' : 'SNAPSHOT'} title={paramsSource === 'live' ? 'Read from /qorechain/pqc/v1/params on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} />
             </div>
           </div>
@@ -107,19 +117,40 @@ export default function AppPage() {
               <h2>secret-01 — sandbox admin credential</h2>
               <span><Tag kind="ILLUSTRATION" title="Walkthrough data. Turns LIVE when the vault contract is deployed and events are read with eth_getLogs." /> <span className="lk-pill lk-pill--wait">{WALKTHROUGH.state}</span></span>
             </div>
-            <p className="lk-small lk-muted">2-of-3 quorum · delay 100 blocks · veto ends the request. <b>Sandbox — not real.</b></p>
+            <p className="lk-small lk-muted">2-of-3 quorum · delay {WALKTHROUGH.delayBlocks} blocks · veto ends the request. <b>Sandbox — not real.</b></p>
             {/* State at a glance — one sentence, same numbers as the audit trail below. */}
             <p style={{ marginTop: 10, fontSize: '1.05rem' }}>
-              <b className="lk-nums">{WALKTHROUGH.approvedMembers.length} of {WALKTHROUGH.quorum} approvals in</b>
-              {' · '}delay running, <b className="lk-nums">{WALKTHROUGH.delayRemaining} blocks left</b>
+              <b className="lk-nums">{WALKTHROUGH.approvedMembers.length} of {WALKTHROUGH.members} members approved</b>
+              {' · '}quorum ({WALKTHROUGH.quorum}) met
+              {' · '}delay running, <b className="lk-nums">{WALKTHROUGH.delayRemaining} blocks left</b> in the walkthrough
               {' · '}{WALKTHROUGH.released ? 'released' : 'nothing released yet'} — any member can still veto.
             </p>
-            <div style={{ margin: '18px 0 8px', display: 'flex', justifyContent: 'space-between' }}>
-              <span>Approvals</span><b className="lk-nums">{WALKTHROUGH.approvedMembers.length} of {WALKTHROUGH.quorum} <Tag kind="ILLUSTRATION" /></b>
+            {/* Release pipeline — three stages, not one bar. The old single
+                bar read 100% (2 of 2 approvals) while nothing was released;
+                each stage now shows its own state, so the bar can never
+                claim the secret is out before it is. */}
+            <div style={{ margin: '18px 0 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>Release pipeline</span><Tag kind="ILLUSTRATION" title="Walkthrough stages. Turns LIVE when a real request runs on the deployed vault." />
             </div>
-            <div className="lk-progress"><i style={{ transform: `scaleX(${WALKTHROUGH.approvedMembers.length / WALKTHROUGH.quorum})` }} /></div>
+            <div className="lk-pipeline" role="list" aria-label="Release pipeline, walkthrough">
+              <div className="lk-pipeline__stage is-done" role="listitem">
+                <div className="lk-pipeline__bar"><i /></div>
+                <b>Approvals</b>
+                <span>{WALKTHROUGH.approvedMembers.length} of {WALKTHROUGH.members} members · quorum met</span>
+              </div>
+              <div className="lk-pipeline__stage is-active" role="listitem">
+                <div className="lk-pipeline__bar"><i /></div>
+                <b>Delay</b>
+                <span>{WALKTHROUGH.delayBlocks - WALKTHROUGH.delayRemaining} of {WALKTHROUGH.delayBlocks} blocks elapsed · in progress</span>
+              </div>
+              <div className="lk-pipeline__stage" role="listitem">
+                <div className="lk-pipeline__bar"><i /></div>
+                <b>Release</b>
+                <span>{WALKTHROUGH.released ? 'released' : 'not released · pending'}</span>
+              </div>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginTop: 20 }}>
-              <div><div className="lk-card__label">Delay remaining</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }} className="lk-nums">{WALKTHROUGH.delayRemaining} blocks <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">release at request block + {WALKTHROUGH.delayBlocks}</div></div>
+              <div><div className="lk-card__label">Delay remaining</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }} className="lk-nums">{WALKTHROUGH.delayRemaining} blocks <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">walkthrough — delay just started, {WALKTHROUGH.delayRemaining} of {WALKTHROUGH.delayBlocks} blocks left; release at request block + {WALKTHROUGH.delayBlocks}</div></div>
               <div><div className="lk-card__label">Veto state</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>None cast <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">any member can veto during the delay</div></div>
               <div><div className="lk-card__label">Release event</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{WALKTHROUGH.released ? 'Released' : 'Not released'} <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">emitted as Released(requestId, requester)</div></div>
             </div>
@@ -168,7 +199,7 @@ export default function AppPage() {
           <section className="lk-panel" aria-label="Registry status">
             <h2>Multisig registry</h2>
             <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
-              Not probed yet — there is no vault address to query until the contract is deployed. The registry endpoint is <span className="lk-mono">GET /qorechain/pqc/v1/multisig/{"{address}"}</span> on api-testnet.qore.host. When a set is registered it answers <span className="lk-mono">{"{"}"found":true{"}"}</span>; until then this panel stays empty rather than showing a made-up address.
+              LockstepVault is deployed at <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address}</a> (deploy tx <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a>, block {VAULT.deployBlock.toLocaleString('en-US')}). No vault events exist on it yet — no SecretCreated, RequestOpened, Approved, Veto or Released tx — so the registry panel stays empty of member sets until a real request runs. The registry endpoint is <span className="lk-mono">GET /qorechain/pqc/v1/multisig/{"{address}"}</span> on api-testnet.qore.host. Note: the deployed bytecode (7,950 bytes) is from an earlier source commit; the current source builds to 7,973 bytes and needs a redeploy before this address can be presented as the current code.
             </p>
             <p className="lk-small" style={{ marginTop: 12 }}>
               <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Open the Diana explorer ↗</a>

@@ -37,6 +37,12 @@ body {
 /* Skill rules, applied: visible keyboard focus everywhere (2–4px), native
    pointer + manipulation on every clickable, press feedback on buttons. */
 :focus-visible { outline: 3px solid var(--lk-brass); outline-offset: 2px; }
+/* Programmatic focus targets — route-change headings with tabindex="-1" —
+   are focused for screen readers only and never show a focus ring. (The
+   "Vault status" heading kept a thick brown outline in screenshots because
+   it is focused on route change.) Keyboard focus rings on links, buttons
+   and inputs are untouched. */
+[tabindex="-1"]:focus { outline: none; }
 [data-dark] :focus-visible, .lk-sheet :focus-visible, .lk-stage :focus-visible { outline-color: var(--lk-brass-soft); }
 a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-skip { position: fixed; top: -100px; left: 16px; z-index: 100; background: var(--lk-ink); color: var(--lk-paper); padding: 10px 18px; border-radius: 999px; font-weight: 600; text-decoration: none; transition: top 0.2s var(--lk-ease); }
@@ -306,7 +312,11 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-check__head .lk-lead { margin-inline: auto; }
 .lk-check__cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 36px; }
 @media (max-width: 900px) { .lk-check__cards { grid-template-columns: 1fr; } }
-.lk-checkcard { background: var(--lk-surface); border: 1px solid var(--lk-line); border-radius: 16px; padding: 22px; }
+/* Grid blowout guard: the card copy holds 42- and 66-char hex strings with
+   no spaces. Without min-width: 0 the grid track sizes to the longest
+   unbreakable word and the cards blew out to 566px on a 390px phone. */
+.lk-check__cards > * { min-width: 0; }
+.lk-checkcard { background: var(--lk-surface); border: 1px solid var(--lk-line); border-radius: 16px; padding: 22px; overflow-wrap: anywhere; }
 .lk-checkcard h3 { font-size: 1.05rem; margin: 12px 0 4px; }
 .lk-check__svg { width: 40px; height: 40px; flex: none; }
 .lk-check__track { fill: none; stroke: var(--lk-line); stroke-width: 2; }
@@ -417,6 +427,20 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-pill--muted { background: #efece4; color: var(--lk-muted); }
 .lk-progress { height: 10px; border-radius: 999px; background: #e8e2d2; overflow: hidden; }
 .lk-progress i { display: block; height: 100%; background: var(--lk-brass); border-radius: 999px; transform-origin: left; transition: transform 0.6s var(--lk-ease); }
+
+/* Release pipeline (dashboard): three stages, each with its own state.
+   A single bar once read 100% while nothing was released; the stages are
+   honest instead — done is solid brass, in-progress is hatched (the delay
+   just started, 0 of 100 blocks elapsed), pending is an empty track. */
+.lk-pipeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 640px) { .lk-pipeline { grid-template-columns: 1fr; } }
+.lk-pipeline__bar { height: 10px; border-radius: 999px; background: #e8e2d2; overflow: hidden; }
+.lk-pipeline__bar i { display: block; height: 100%; width: 0; background: var(--lk-brass); }
+.lk-pipeline__stage.is-done .lk-pipeline__bar i { width: 100%; }
+.lk-pipeline__stage.is-active .lk-pipeline__bar { background: repeating-linear-gradient(-45deg, #e8e2d2 0 8px, #f3ead0 8px 16px); border: 1px solid var(--lk-brass-soft); }
+.lk-pipeline__stage.is-active .lk-pipeline__bar i { width: 0; }
+.lk-pipeline__stage b { display: block; margin-top: 8px; }
+.lk-pipeline__stage span { display: block; font-size: 0.85rem; color: var(--lk-muted); margin-top: 2px; }
 .lk-audit { font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
 .lk-audit__row { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--lk-line); }
 .lk-audit__row:last-child { border-bottom: 0; }

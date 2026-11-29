@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag } from './bits';
 import { Lattice } from './Lattice';
-import { snapshot } from '../lib/live';
+import { snapshot, QUORUM } from '../lib/live';
 
 /**
  * VaultDoor — the opening ritual. A pinned dial of three locks around a
@@ -179,8 +179,10 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
         </svg>
 
         {/* Approval tally — the same three locks, named in plain HTML text so
-            the members are readable (and searchable) with or without the SVG. */}
-        <div className="lk-vault__tally" aria-label={`Approvals: ${openLocks.filter(Boolean).length} of 2 needed`}>
+            the members are readable (and searchable) with or without the SVG.
+            The count is always "N of 3 members" with "2 needed" — the quorum
+            is 2-of-3, never the other way round (see QUORUM in lib/live). */}
+        <div className="lk-vault__tally" aria-label={`Approvals: ${openLocks.filter(Boolean).length} of ${QUORUM.members} members · ${QUORUM.needed} needed for quorum`}>
           {LOCKS.map((l, i) => (
             <span key={l.id} className={`lk-vault__chip ${openLocks[i] ? 'is-open' : ''}`}>
               <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden>
@@ -196,9 +198,9 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
           ))}
         </div>
         <p className="lk-vault__quorum" aria-live="polite">
-          {openLocks.filter(Boolean).length >= 2
-            ? 'Quorum 2 of 3 — the delay starts, and any one member can still veto.'
-            : `${openLocks.filter(Boolean).length} of 2 approvals — the vault stays shut.`}
+          {openLocks.filter(Boolean).length >= QUORUM.needed
+            ? `Quorum ${QUORUM.needed} of ${QUORUM.members} — the delay starts, and any one member can still veto.`
+            : `${openLocks.filter(Boolean).length} of ${QUORUM.members} members approved — ${QUORUM.needed} needed, the vault stays shut.`}
         </p>
 
         <p className="lk-vault__cue" style={{ opacity: cue }} aria-hidden>SCROLL — THE VAULT OPENS ↓</p>

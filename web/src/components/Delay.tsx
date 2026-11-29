@@ -8,6 +8,10 @@ import { Rise } from './bits';
  * a hundred block ticks filling behind it. Any one member can veto while
  * the number is still falling. Scroll is the only input; reduced motion
  * shows the delay already done.
+ *
+ * The number is an ILLUSTRATION of the configured 100-block delay, shown by
+ * scrolling — it is not a live countdown, because no live request is running.
+ * The copy says so, twice, so the figure can never be read as a real timer.
  */
 const TOTAL = 100;
 
@@ -31,9 +35,12 @@ export function Delay() {
           After two approvals, the release waits out a delay counted in blocks — never wall time.
           Any one member can veto; a veto ends the request.
         </p>
+        <p className="lk-small" style={{ marginTop: 10, color: '#8a8371' }}>
+          Illustration — the configured {TOTAL}-block delay, shown by scrolling. No live request is running.
+        </p>
         <div className="lk-delay__num lk-nums" aria-live="polite">{left}</div>
         <p className="lk-mono" style={{ color: '#b8b09c', letterSpacing: 2, fontSize: 13 }}>
-          {left === 0 ? 'DELAY DONE — THE SECRET MAY OPEN' : 'BLOCKS LEFT IN THE DELAY'}
+          {left === 0 ? 'DELAY DONE — THE SECRET MAY OPEN (IN THIS ILLUSTRATION)' : 'BLOCKS IN THE CONFIGURED DELAY — SCROLL TO WATCH IT ELAPSE'}
         </p>
         <div className="lk-delay__ticks" aria-hidden>
           {Array.from({ length: TOTAL }).map((_, i) => (

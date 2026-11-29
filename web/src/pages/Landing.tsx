@@ -24,11 +24,14 @@ const STORY_STEPS: [string, string][] = [
 ];
 
 function DevicePreview({ step }: { step: number }) {
+  /* Staged walkthrough, simulated on this page — the numbers are always
+     "N of 3 members" (see QUORUM in lib/live), and the delay is the
+     configured 100 blocks. No live vault event exists yet. */
   const states = [
-    { title: 'secret-01 · sandbox credential', rows: [['State', 'Locked'], ['Approvals', '0 of 2'], ['Delay', '—'], ['Veto', 'none']] },
-    { title: 'secret-01 · request req-01 open', rows: [['State', 'Request open'], ['Approvals', '0 of 2'], ['Delay', '—'], ['Veto', 'none']] },
-    { title: 'secret-01 · delay running', rows: [['State', 'In delay'], ['Approvals', '2 of 2'], ['Delay', '100 blocks'], ['Veto', 'none yet']] },
-    { title: 'secret-01 · released', rows: [['State', 'Released'], ['Approvals', '2 of 2'], ['Delay', 'done'], ['Veto', 'none']] },
+    { title: 'secret-01 · sandbox credential', rows: [['State', 'Locked'], ['Approvals', '0 of 3'], ['Delay', '—'], ['Veto', 'none']] },
+    { title: 'secret-01 · request req-01 open', rows: [['State', 'Request open'], ['Approvals', '0 of 3'], ['Delay', '—'], ['Veto', 'none']] },
+    { title: 'secret-01 · delay running', rows: [['State', 'In delay'], ['Approvals', '2 of 3 · quorum met'], ['Delay', '100 blocks left'], ['Veto', 'none yet']] },
+    { title: 'secret-01 · released', rows: [['State', 'Released'], ['Approvals', '2 of 3 · quorum met'], ['Delay', 'done'], ['Veto', 'none']] },
   ];
   const s = states[step];
   return (
@@ -43,7 +46,7 @@ function DevicePreview({ step }: { step: number }) {
         ))}
         <div className="lk-device__bar"><i style={{ transform: `scaleX(${[0, 0.08, 0.66, 1][step]})` }} /></div>
         <p className="lk-small lk-muted" style={{ marginTop: 16, color: '#8a8371' }}>
-          Step {step + 1} of 4 — the 30-second demo beat. Approvals, delay and release are read from chain events once the vault is deployed.
+          Step {step + 1} of 4 — the 30-second demo beat. Staged walkthrough, simulated on this page: no live vault events exist yet. Once a real request runs on the deployed vault, approvals, delay and release will be read from chain events.
         </p>
       </div>
     </div>
@@ -151,6 +154,9 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
             <div><span className="ok">hybrid_signature_mode_name: "{String(p.hybrid_signature_mode_name)}"</span></div>
             <div><span className="ok">min_security_level: {String(p.min_security_level)}</span></div>
             <div style={{ marginTop: 8 }}>
+              <span className="dim"># plain English — the chain calls ML-DSA-87 &quot;dilithium5&quot;; hybrid mode &quot;required&quot; means signatures must be hybrid, and classical-only is not accepted.</span>
+            </div>
+            <div style={{ marginTop: 8 }}>
               <Tag kind={source === 'live' ? 'LIVE' : 'SNAPSHOT'} title={source === 'live' ? 'Read from evm-testnet.qore.host on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} />
               <span className="dim" style={{ marginLeft: 8 }}>block height updates every 15s</span>
             </div>
@@ -161,6 +167,7 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
 }
 
 const PROOF_CHIPS: { label: string; href?: string }[] = [
+  { label: 'LockstepVault deployed · 0x207b05a5… · block 10,946,013', href: 'https://explore.qore.network/address/0x207b05a55f740b238c649a9aa799b792536d046a' },
   { label: 'pqcVerify precompile 0x…0a01', href: 'https://docs.qorechain.io/developer-guide/evm-precompiles' },
   { label: 'pqcKeyStatus precompile 0x…0a02', href: 'https://docs.qorechain.io/developer-guide/evm-precompiles' },
   { label: 'ML-DSA-87 signature · 4,627 bytes' },
@@ -256,7 +263,7 @@ export default function Landing() {
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="What can be checked today." />
           <p className="lk-lead" style={{ marginTop: 14 }}>
-            No vault tx hashes exist yet, so this index lists the records the vault will be checked against — precompiles, sizes, domains and the live chain read. Each one links to its source.
+            LockstepVault is deployed (0x207b05a5…, block 10,946,013) but no vault tx hashes exist yet, so this index lists the records the vault will be checked against — precompiles, sizes, domains and the live chain read. Each one links to its source.
           </p>
           <ol className="lk-proof__index">
             {PROOF_CHIPS.map((c, i) => (
@@ -301,7 +308,7 @@ export default function Landing() {
             ))}
           </div>
           <p className="lk-small lk-muted" style={{ marginTop: 18 }}>
-            Recorded figures are read from QoreChain docs and core source, not measured live yet. No Lockstep contract is deployed — no approval, veto or release tx hashes exist, and none are claimed here.
+            Recorded figures are read from QoreChain docs and core source, not measured live yet. LockstepVault is deployed at 0x207b05a5… (block 10,946,013, verified by eth_getCode) — but no approval, veto or release tx exists on it yet, and none are claimed here. The deployed bytecode (7,950 bytes) is from an earlier source commit; the current source builds to 7,973 bytes.
           </p>
         </div>
       </section>
@@ -340,6 +347,9 @@ export default function Landing() {
             <div><span className="ok">{SIGNATURE_FIXTURE_SHA256.slice(0, 32)}…</span></div>
             <div><span className="brass">4 checks · 4 passed · {chain.source === 'live' ? 'chain read live' : 'chain read from snapshot ' + snapshot.capturedAt}</span></div>
           </div>
+          <p className="lk-small lk-muted" style={{ marginTop: 12 }}>
+            Raw values: the chain calls ML-DSA-87 &quot;dilithium5&quot;, and hybrid mode &quot;required&quot; means signatures must be hybrid — classical-only is not accepted.
+          </p>
         </div>
       </section>
 
@@ -354,7 +364,7 @@ export default function Landing() {
           <div className="lk-judges__track" style={{ marginTop: 40 }}>
             {[
               ['0:00', 'Read the live block', 'POST eth_blockNumber to evm-testnet.qore.host. The number on this page updates every 15 seconds.'],
-              ['0:10', 'Check the PQC params', 'GET /qorechain/pqc/v1/params — dilithium5, hybrid mode required, security level 5.'],
+              ['0:10', 'Check the PQC params', 'GET /qorechain/pqc/v1/params — ML-DSA-87 (dilithium5), hybrid mode required, security level 5.'],
               ['0:25', 'Inspect the fixture', '4,627 deterministic test-vector bytes in src/data/signatureFixture.ts, sha256 in snapshot.json.'],
               ['0:45', 'Confirm what is not claimed', 'Vault is deployed (0x207b05a5…, block 10946013) but no createSecret/approve/veto/release tx exists on it yet — none are claimed here.'],
             ].map(([t, h, p], i) => (

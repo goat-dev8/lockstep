@@ -4,6 +4,28 @@ import snapshot from '../data/snapshot.json';
 export const RPC_URL = 'https://evm-testnet.qore.host';
 export const CHAIN_ID = 9800;
 
+/** The vault's quorum — THE single source of truth, read by the hero, the
+    walkthrough, the mechanism and the dashboard. 3 members; 2 must approve.
+    Nothing on any page may state the quorum any other way: approvals are
+    always "N of 3 members", and the threshold is always "2 needed". */
+export const QUORUM = { members: 3, needed: 2, delayBlocks: 100 } as const;
+
+/** The deployed vault, from the recorded snapshot (verified by eth_getCode).
+    The vault IS deployed — but no secret/approval/veto/release tx exists on
+    it yet, so every walkthrough figure stays ILLUSTRATION. */
+export const VAULT = {
+  address: snapshot.contract.address as string,
+  deployBlock: snapshot.contract.deployBlock as number,
+  deployTx: snapshot.contract.deployTx as string,
+  deployed: snapshot.contract.deployed as boolean,
+} as const;
+
+/** "2 of 3 members · quorum (2) met" — the one approved phrasing for an
+    approval count anywhere on the site. */
+export function approvalsLabel(approvals: number): string {
+  return `${approvals} of ${QUORUM.members} members · ${QUORUM.needed} needed for quorum`;
+}
+
 export type Source = 'live' | 'snapshot';
 
 export interface ChainState {
