@@ -198,6 +198,7 @@ export default function Landing() {
   return (
     <div id="top">
       <Nav />
+      <main id="main">
       {/* 1 — Artefact hero */}
       <section className="lk-hero" ref={heroRef}>
         <Lattice variant="paper" />
@@ -322,7 +323,7 @@ export default function Landing() {
                 initial={{ opacity: 0, y: 10 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.5 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 19, delay: i * 0.09 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 19, delay: i * 0.05 }}
               >
                 <SvgCheck on />
                 <h3>{h}</h3>
@@ -386,6 +387,7 @@ export default function Landing() {
 
       {/* 11 — Quorum lock + footer */}
       <ExpandingCta />
+      </main>
       <footer className="lk-footer">
         <div className="lk-wrap lk-footer__grid">
           <div>

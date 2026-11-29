@@ -20,6 +20,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
+        <a className="lk-skip" href="#main">Skip to content</a>
         <Suspense fallback={null}>
           <Routes>
           <Route path="/" element={<Landing />} />
