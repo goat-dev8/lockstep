@@ -103,8 +103,12 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
 
   return (
     <section className="lk-vault" id="top-vault" ref={ref}>
-      <Lattice variant="paper" />
       <div className="lk-vault__pin">
+        {/* The lattice canvas lives INSIDE the pin, like the layered
+            gradients in index.css: the whole backdrop is painted on the
+            sticky element, so it cannot drift across the screen while
+            the pinned text stays put. */}
+        <Lattice variant="paper" />
         <div className="lk-vault__copy" style={{ position: 'relative' }}>
           <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${snapshot.capturedAt}; upgraded to Live when the chain answers`} />
           <h1 className="lk-display">No one person can open it.</h1>
@@ -120,7 +124,7 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
             <span className="lk-nums">Diana block <b>{chain.block === null ? '—' : chain.block.toLocaleString('en-US')}</b></span>
             <span>·</span><span>chain 9800 · testnet only</span>
           </div>
-          <p className="lk-small lk-muted" style={{ marginTop: 12 }}>
+          <p className="lk-small lk-muted" style={{ marginTop: 8 }}>
             Accepted risks, stated up front: k colluding members can release; one member can veto. The demo secret is a sandbox credential — not real.
           </p>
         </div>

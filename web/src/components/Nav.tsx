@@ -62,8 +62,10 @@ export function Nav() {
   }, [open ]);
   return (
     <>
-      {/* The header is deliberately NOT sticky: it sits at the top of the
-          page and scrolls away, so it can never cover content. */}
+      {/* The header is fixed: it stays visible through the whole page,
+          including during the pinned hero, so the visitor can always jump
+          to a section or open the app. Its paper background never covers
+          hero text — the hero leaves room for it (see .lk-vault__pin). */}
       <header className="lk-nav">
         <Link to="/" className="lk-nav__brand"><LockMark />Lockstep</Link>
         <nav className="lk-nav__links" aria-label="Sections">
