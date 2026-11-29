@@ -167,7 +167,7 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
 }
 
 const PROOF_CHIPS: { label: string; href?: string }[] = [
-  { label: 'LockstepVault deployed · 0x207b05a5… · block 10,946,013', href: 'https://explore.qore.network/address/0x207b05a55f740b238c649a9aa799b792536d046a' },
+  { label: 'LockstepVault deployed · 0x51aa71de… · block 10,952,769', href: 'https://explore.qore.network/address/0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4' },
   { label: 'pqcVerify precompile 0x…0a01', href: 'https://docs.qorechain.io/developer-guide/evm-precompiles' },
   { label: 'pqcKeyStatus precompile 0x…0a02', href: 'https://docs.qorechain.io/developer-guide/evm-precompiles' },
   { label: 'ML-DSA-87 signature · 4,627 bytes' },
@@ -184,7 +184,7 @@ const CHECKS: [string, string][] = [
   ['Read the live chain height', 'POST eth_blockNumber to evm-testnet.qore.host — returns the current Diana block.'],
   ['Read the PQC parameters', 'GET /qorechain/pqc/v1/params — signature algorithm, hybrid mode, security level.'],
   ['Inspect the signature fixture', '4,627 deterministic test-vector bytes in src/data/signatureFixture.ts, sha256 in snapshot.json.'],
-  ['Confirm the vault is deployed', 'src/data/snapshot.json: contract.deployed is true — LockstepVault 0x207b05a55f740b238c649a9aa799b792536d046a, deploy tx 0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165, block 10946013. No createSecret/approve/veto/release tx exists on the vault yet — none are claimed.'],
+  ['Confirm the vault is deployed', 'src/data/snapshot.json: contract.deployed is true — LockstepVault 0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4, deploy tx 0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf, block 10952769. Live vault txs exist on it — createSecret, approvals, a veto, reseals and a release that decrypted the DUMMY payload (see probes/PROBES.md).'],
 ];
 
 const FAQ: [string, string][] = [
@@ -263,7 +263,7 @@ export default function Landing() {
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="What can be checked today." />
           <p className="lk-lead" style={{ marginTop: 14 }}>
-            LockstepVault is deployed (0x207b05a5…, block 10,946,013) but no vault tx hashes exist yet, so this index lists the records the vault will be checked against — precompiles, sizes, domains and the live chain read. Each one links to its source.
+            LockstepVault is deployed (0x51aa71de…, block 10,952,769) and live vault txs exist on it, so this index lists the records the vault was checked against — precompiles, sizes, domains and the live chain read. Each one links to its source.
           </p>
           <ol className="lk-proof__index">
             {PROOF_CHIPS.map((c, i) => (
@@ -308,7 +308,7 @@ export default function Landing() {
             ))}
           </div>
           <p className="lk-small lk-muted" style={{ marginTop: 18 }}>
-            Recorded figures are read from QoreChain docs and core source, not measured live yet. LockstepVault is deployed at 0x207b05a5… (block 10,946,013, verified by eth_getCode) — but no approval, veto or release tx exists on it yet, and none are claimed here. The deployed bytecode (7,950 bytes) is from an earlier source commit; the current source builds to 7,973 bytes.
+            Recorded figures are read from QoreChain docs and core source, not measured live yet. LockstepVault is deployed at 0x51aa71de… (block 10,952,769, verified by eth_getCode) — the deployed bytecode (9,179 bytes) matches the current source (commit 93c9c7b) byte-for-byte, and live approvals, a veto and a release exist on it (see probes/PROBES.md).
           </p>
         </div>
       </section>
@@ -366,7 +366,7 @@ export default function Landing() {
               ['0:00', 'Read the live block', 'POST eth_blockNumber to evm-testnet.qore.host. The number on this page updates every 15 seconds.'],
               ['0:10', 'Check the PQC params', 'GET /qorechain/pqc/v1/params — ML-DSA-87 (dilithium5), hybrid mode required, security level 5.'],
               ['0:25', 'Inspect the fixture', '4,627 deterministic test-vector bytes in src/data/signatureFixture.ts, sha256 in snapshot.json.'],
-              ['0:45', 'Confirm what is not claimed', 'Vault is deployed (0x207b05a5…, block 10946013) but no createSecret/approve/veto/release tx exists on it yet — none are claimed here.'],
+              ['0:45', 'Confirm what is live', 'Vault is deployed (0x51aa71de…, block 10952769) and live createSecret/approve/veto/reseal/release txs exist on it — see the proof index and probes/PROBES.md.'],
             ].map(([t, h, p], i) => (
               <div className="lk-judges__step" key={t}>
                 <span className="lk-judges__time lk-nums">{t}</span>

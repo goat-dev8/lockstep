@@ -4,13 +4,14 @@
  * The ABI below is transcribed from `contracts/LockstepVault.sol` (the
  * contract is the authority; the CLI must match it byte-for-byte, selector
  * for selector). Verified against the deployed vault
- * 0x207b05a55f740b238c649a9aa799b792536d046a (deploy tx
- * 0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165,
- * block 10946013): the deployed code is the pre-audit build (commit
- * ad9143c, 7,950 runtime bytes) while the current source adds only
- * internal guards (InvalidSecretId / InvalidRequester, id-range
- * existence check) — NO signature, event or message-format change, so
- * every selector and message below applies to the deployed vault too.
+ * 0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4 (deploy tx
+ * 0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf,
+ * block 10952769): the deployed code IS the current source (commit
+ * 93c9c7b, 9,179 runtime bytes) — verified byte-for-byte by comparing
+ * eth_getCode against a fresh Foundry build (keccak256
+ * 0x65ada0965f9a9caee94c9c756c25bcca820ba890ead389b5cbcb6d6e7011817c).
+ * The previous vault (0x207b05a5…, block 10946013, 7,950 bytes, commit
+ * ad9143c) is superseded; it is no longer the deployed vault.
  * If the contract executor redeploys the current source, only the vault
  * address changes; this ABI stays valid.
  *
@@ -35,10 +36,10 @@ export const DIANA_RPC_URL = 'https://evm-testnet.qore.host';
 export const DIANA_API_URL = 'https://api-testnet.qore.host';
 export const DIANA_EXPLORER_TX = 'https://explore.qore.network/tx/';
 
-/** Deployed LockstepVault on Diana (see module docblock for the caveat). */
-export const DEPLOYED_VAULT_ADDRESS = '0x207b05a55f740b238c649a9aa799b792536d046a';
-export const DEPLOYED_VAULT_TX = '0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165';
-export const DEPLOYED_VAULT_BLOCK = 10946013;
+/** Deployed LockstepVault on Diana (see module docblock). */
+export const DEPLOYED_VAULT_ADDRESS = '0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4';
+export const DEPLOYED_VAULT_TX = '0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf';
+export const DEPLOYED_VAULT_BLOCK = 10952769;
 
 /**
  * LockstepVault interface, exactly as in contracts/LockstepVault.sol:

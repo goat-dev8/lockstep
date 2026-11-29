@@ -8,7 +8,7 @@
 // prefix + data) — the vault verifies prefixed bytes only.
 // Run: node live-test.mjs   (writes live-test-results.json)
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createPublicClient, createWalletClient, http, keccak256, toHex, encodeFunctionData } from 'viem';
+import { createPublicClient, createWalletClient, http, keccak256, toHex, encodeFunctionData, decodeEventLog } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { mldsa87 } from '@qorechain/pqc';
 import { deriveEvmAccount, derivePqcCanonical, deriveUnifiedAccount } from '@qorechain/sdk';
@@ -18,6 +18,16 @@ const CHAIN = { id: 9800, name: 'qorechain-diana', nativeCurrency: { name: 'QOR'
 const GAS = 1_000_000n;
 
 const secrets = JSON.parse(readFileSync(new URL('./.accounts-secrets.json', import.meta.url), 'utf8'));
+// The 'deployer' role in this probe is the funded seed-derived owner
+// account (same account that deployed the vault) — it acts only as a
+// NON-MEMBER attacker whose signature must fail verification. Its seed
+// is read TRANSIENTLY from env.txt into memory only, never printed.
+// (The throwaway "deployer" in .accounts-secrets.json was never funded
+// and cannot broadcast, so it cannot play the attacker role.)
+const envTxt = readFileSync(`${process.env.HOME}/workspace/user/files/env.txt`, 'utf8');
+const deployerMnemonic = envTxt.split('\n').find((l) => l.startsWith('seed='))?.slice(5).trim();
+if (!deployerMnemonic) throw new Error('no seed= in env.txt');
+const mnemonics = { deployer: deployerMnemonic, member0: secrets.accounts.member0.mnemonic, member1: secrets.accounts.member1.mnemonic, member2: secrets.accounts.member2.mnemonic };
 const deployment = JSON.parse(readFileSync(new URL('./deployment.json', import.meta.url), 'utf8'));
 const artifact = JSON.parse(readFileSync(new URL('../../contracts/out/LockstepVault.sol/LockstepVault.json', import.meta.url), 'utf8'));
 const ABI = artifact.abi;
@@ -31,7 +41,7 @@ async function waitBlock(n) { for (;;) { const b = await publicClient.getBlockNu
 
 const wallets = {};
 for (const role of ['deployer', 'member0', 'member1', 'member2']) {
-  const evm = await deriveEvmAccount(secrets.accounts[role].mnemonic);
+  const evm = await deriveEvmAccount(mnemonics[role]);
   const account = privateKeyToAccount(`0x${Buffer.from(evm.privateKey).toString('hex')}`);
   wallets[role] = createWalletClient({ chain: CHAIN, transport: http(EVM_RPC), account });
 }
@@ -43,8 +53,8 @@ const addrs = {
   requester: wallets.member0.account.address,
 };
 async function mlDsa(role) {
-  const u = await deriveUnifiedAccount(secrets.accounts[role].mnemonic);
-  return derivePqcCanonical(u.cosmos, secrets.accounts[role].mnemonic);
+  const u = await deriveUnifiedAccount(mnemonics[role]);
+  return derivePqcCanonical(u.cosmos, mnemonics[role]);
 }
 const pqcKeys = {};
 for (const role of ['member0', 'member1', 'member2', 'deployer']) pqcKeys[role] = await mlDsa(role);
@@ -58,6 +68,19 @@ async function send(role, functionName, args, expectRevert = false) {
 }
 async function read(functionName, args = []) {
   return publicClient.readContract({ address: VAULT, abi: ABI, functionName, args });
+}
+// Re-runnable: parse the sequential requestId out of the RequestOpened
+// event in the request tx receipt instead of assuming 0,1,2,3 (a crashed
+// run leaves requests behind, so ids shift on the next run).
+async function requestIdFromTx(hash) {
+  const receipt = await publicClient.getTransactionReceipt({ hash });
+  for (const log of receipt.logs) {
+    try {
+      const d = decodeEventLog({ abi: ABI, data: log.data, topics: log.topics });
+      if (d.eventName === 'RequestOpened') return d.args.requestId;
+    } catch { /* not a vault log */ }
+  }
+  throw new Error(`no RequestOpened event in ${hash}`);
 }
 async function approve(role, memberIdx, requestId) {
   const msg = await read('approveSignedMessage', [requestId]);
@@ -85,7 +108,11 @@ for (const role of ['member0', 'member1', 'member2']) {
   log(`pqcKeyStatus ${role} (live precompile)`, registered && algo === 1 && pk.length === 2592 * 2 + 2 && pop, { registered, algo, pkLen: (pk.length - 2) / 2, possessionProven: pop });
 }
 
-const secretId = keccak256(toHex('lockstep-live-secret'));
+// Fresh secret per run (re-runnable after a crash: createSecret with a
+// reused secretId would revert SecretExists).
+const secretId = keccak256(toHex(`lockstep-live-secret-${Date.now()}`));
+results.secretId = secretId;
+console.log(`secretId: ${secretId}`);
 const members = [addrs.member0, addrs.member1, addrs.member2].map((a) => a.toLowerCase());
 const commits = [keccak256(toHex('live-share-0')), keccak256(toHex('live-share-1')), keccak256(toHex('live-share-2'))];
 const ciphertextHash = keccak256(toHex('live-ciphertext-sandbox-credential'));
@@ -97,8 +124,8 @@ log('createSecret', r.ok, r);
 // 2. request 0 (requester = member0), expiry +100 blocks
 const b0 = await publicClient.getBlockNumber();
 r = await send('member0', 'request', [secretId, addrs.requester, keccak256(toHex('live-reason')), b0 + 100n]);
-log('request#0', r.ok, r);
-const req0 = 0n;
+const req0 = await requestIdFromTx(r.hash);
+log('request#0', r.ok, { ...r, requestId: req0.toString() });
 
 // 3. approve m0 + m1 (real ML-DSA) -> DELAY
 r = await approve('member0', 0, req0); log('approve#0 m0', r.ok, r);
@@ -125,8 +152,8 @@ log('request#0 in DELAY', req[6] === 1, { status: req[6], releaseBlock: req[5].t
 // 6. ATTACK: release with k-1 — new request#1, one approval only
 const b1 = await publicClient.getBlockNumber();
 r = await send('member0', 'request', [secretId, addrs.requester, keccak256(toHex('r2')), b1 + 100n]);
-log('request#1', r.ok, r);
-const req1 = 1n;
+const req1 = await requestIdFromTx(r.hash);
+log('request#1', r.ok, { ...r, requestId: req1.toString() });
 r = await approve('member0', 0, req1); log('approve#1 m0 (k-1)', r.ok, r);
 r = await send('member0', 'release', [req1], true);
 log('ATTACK release with k-1 reverts', r.ok, r);
@@ -141,8 +168,8 @@ log('ATTACK release after veto reverts', r.ok, r);
 // 8. New request#2 after veto -> approve m0+m2 -> reseal x2 -> release
 const b2 = await publicClient.getBlockNumber();
 r = await send('member0', 'request', [secretId, addrs.requester, keccak256(toHex('r3')), b2 + 100n]);
-log('request#2 (after veto)', r.ok, r);
-const req2 = 2n;
+const req2 = await requestIdFromTx(r.hash);
+log('request#2 (after veto)', r.ok, { ...r, requestId: req2.toString() });
 r = await approve('member0', 0, req2); log('approve#2 m0', r.ok, r);
 r = await approve('member2', 2, req2); log('approve#2 m2', r.ok, r);
 req = await read('getRequest', [req2]);
@@ -185,8 +212,8 @@ log('request#2 RELEASED', req[6] === 2, { status: req[6] });
 {
   const b3 = await publicClient.getBlockNumber();
   r = await send('member0', 'request', [secretId, addrs.requester, keccak256(toHex('r4')), b3 + 20n]);
-  log('request#3 (short expiry)', r.ok, r);
-  const req3 = 3n;
+  const req3 = await requestIdFromTx(r.hash);
+  log('request#3 (short expiry)', r.ok, { ...r, requestId: req3.toString() });
   await waitBlock(b3 + 21n);
   const msg = await read('approveSignedMessage', [req3]);
   const sig = mldsa87.sign(pqcKeys.member0.secretKey, Buffer.from(msg.slice(2), 'hex'));

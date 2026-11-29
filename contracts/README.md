@@ -41,7 +41,7 @@ signature (node + the qorechain pqc package 0.2.3, via `vm.ffi`). The live
 Diana tests (`../probes/npm/live-test.mjs`) are the real verification.
 
 ```sh
-forge test --match-contract LockstepVaultTest   # 26/26 (29 Nov 2026; 20/20 at probe time, +6 attack tests in commit 2807a81)
+forge test --match-contract LockstepVaultTest   # 37/37 (29 Nov 2026; 26/26 before B4, +11 B4 card/prefixed-message tests in commit 93c9c7b)
 ```
 
 Attack tests covered: non-member approval, wrong-key signature, duplicate

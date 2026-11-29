@@ -22,7 +22,7 @@ Accepted risks, stated up front: k colluding members can release; one member can
 
 | Path | What |
 |---|---|
-| `contracts/` | `LockstepVault.sol` (Solidity 0.8.24) + Foundry tests (26/26, real ML-DSA-87 signatures via fixtures) |
+| `contracts/` | `LockstepVault.sol` (Solidity 0.8.24) + Foundry tests (37/37, real ML-DSA-87 signatures via fixtures) |
 | `cli/` | Owner / member / requester CLI (TypeScript) — Shamir (`secrets.js-grempe` 2.0.0), QoreSeal, ML-DSA-87; tests 31/31 |
 | `web/` | Landing + read-only dashboard (Vite + React 18 + TS + Tailwind, Lenis, framer-motion) |
 | `probes/` | Phase-0 probes, decisions and the live-deployment runbook (`PROBES.md`) |
@@ -31,10 +31,11 @@ Accepted risks, stated up front: k colluding members can release; one member can
 
 | Claim | Status |
 |---|---|
-| Contract deployed on Diana | **Yes — LIVE 29 Nov 2026:** `LockstepVault` at `0x207b05a55f740b238c649a9aa799b792536d046a`, deploy tx `0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165`, block 10946013, `eth_getCode` 7,950 bytes (source pinned to HEAD `ad9143c`; see `probes/PROBES.md` "Deployment — LIVE"). Deployed from the funded seed-derived owner account, not the faucet-blocked throwaways. |
-| Live tx hashes (approve / veto / release) | **None yet** — the vault is deployed but no `createSecret` / approve / veto / release tx exists on it. `live-test.mjs` still needs funded member accounts. No hash in this repo is invented. |
-| Foundry tests | **26/26 pass** (`forge test`, 29 Nov 2026, incl. 6 attack tests from commit `2807a81`) with real ML-DSA-87 signatures; the mock precompile accepts only triples recorded from a real signature. |
-| CLI tests | **31/31 pass** (`npm test` in `cli/`): Shamir 6/6, QoreSeal 9/9, signatures 7/7, CLI end-to-end 6/6, Diana live read-only 3/3. |
+| Contract deployed on Diana | **Yes — LIVE 29 Nov 2026 (redeployed):** `LockstepVault` at `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4`, deploy tx `0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf`, block 10952769, `eth_getCode` 9,179 bytes — byte-for-byte match with a fresh build of the current source (HEAD `93c9c7b`, keccak256 `0x65ada096…`; see `probes/PROBES.md` "Deployment — LIVE"). Previous vault `0x207b05a5…` (block 10946013, 7,950 bytes) is superseded. Deployed from the funded seed-derived owner account, not the faucet-blocked throwaways. |
+| Live tx hashes (approve / veto / release) | **LIVE 29 Nov 2026** — `live-test.mjs` 29/29 steps on the redeployed vault (requests 3–6) + CLI live-2 run (requests 7–9): request 7 RELEASED with the DUMMY payload decrypted (release tx `0x31b9c069…`, block 10953057), request 8 VETOED (veto tx `0x2a3ca8ad…`, block 10953071; `release(8)` reverts `WrongState`), request 9 opened after the veto and in DELAY. Full tables in `probes/PROBES.md` and `docs/CLI_E2E_LIVE.md`. No hash in this repo is invented. |
+| Foundry tests | **37/37 pass** (`forge test`, 29 Nov 2026, incl. 11 B4 card/prefixed-message tests from commit `93c9c7b`) with real ML-DSA-87 signatures; the mock precompile accepts only triples recorded from a real signature. |
+| CLI tests | **51/51 pass** (`npm test` in `cli/`): chain-abi 13/13, signatures 12/12, Shamir 6/6, QoreSeal 9/9, CLI end-to-end 8/8, Diana live read-only 3/3. |
+| Web tests | **30/30 pass** (`npm test` in `web/`, vitest): wallet 15/15, keyfile 10/10, browserWallet 5/5. `tsc -b --force` clean (no TS errors). |
 | QoreSeal 3-recipient seal | **Pass (offline):** 3/3 members opened the DEK; envelope 5,080 bytes. Recipient limits measured: 5→8,408 B, 16→26,712 B, 64→106,584 B, 1,024→1,704,024 B in 8.9 s. |
 | Native PQ multisig (Option B) | **Dropped, with evidence:** `GET /cosmos/circuit/v1/disable_list` on Diana returns `MsgStoreCode` in the disable list, so uploading a CosmWasm contract needs governance. This project is 100% Option A (EVM contract k-of-n). |
 | Frontend numbers | Every figure is tagged LIVE / RECORDED / ILLUSTRATION in the UI; when the chain is unreachable it falls back to a labelled recorded snapshot. |
@@ -54,13 +55,17 @@ cd contracts && forge test
 
 ## Deploy the contract
 
-**Deployed 29 Nov 2026** — see `probes/PROBES.md` ("Deployment — LIVE"):
-`LockstepVault` at `0x207b05a55f740b238c649a9aa799b792536d046a`, deploy tx
-`0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165`.
-The throwaway-deployer path below is still the documented route for a
-re-deploy; the live deploy used the funded seed-derived owner account
-instead (faucet-blocked throwaways), and a fresh EVM window had to be
-opened first (see `probes/PROBES.md`).
+**Deployed 29 Nov 2026 (redeployed — see `probes/PROBES.md` ("Deployment — LIVE")):**
+`LockstepVault` at `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4`, deploy tx
+`0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf`.
+The deploy route is `probes/npm/open-deployer-window.mjs` then
+`probes/npm/deploy.mjs`, using the funded seed-derived owner account
+(the seed is read transiently from `~/workspace/user/files/env.txt`
+into memory only); a fresh unscoped EVM window must be opened first
+(see `probes/PROBES.md`). The throwaway "deployer" in
+`probes/npm/accounts.json` was never funded and must NOT be used as the
+deployer — `deploy.mjs` refuses to deploy from any other account
+(same-deployer guard).
 
 Fund the four addresses in `probes/npm/accounts.json` from the testnet faucet (100 QOR each), then in order:
 

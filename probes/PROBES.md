@@ -226,7 +226,118 @@ reverts); the current suite is **26/26** (re-run 29 Nov 2026).
 - EVM `eth_chainId` → `0x2648` (9800). Latest Cosmos height at probe time:
   10,939,810, chain `qorechain-diana`.
 
-## Deployment — LIVE (29 Nov 2026)
+## Deployment — LIVE (29 Nov 2026, redeployed)
+
+### Redeploy — LIVE (29 Nov 2026, ~07:50 EET)
+
+The current source (commit `93c9c7b`, B4: member KEM cards +
+QoreX-prefixed signature verification) was redeployed from the same
+deployer. The redeploy fixed two real defects in the deploy tooling,
+not just the address:
+
+- `probes/npm/deploy.mjs` used the throwaway "deployer" in
+  `.accounts-secrets.json` (`0xE38cb895…`, never funded, no Cosmos
+  account) — it could never have deployed. It now reads the funded
+  seed-derived owner seed transiently from `~/workspace/user/files/env.txt`
+  into memory only, and refuses to deploy from any other account
+  (same-deployer guard against `deployment.json`).
+- The deployer's EVM window had expired (`found: false`), so a fresh
+  unscoped window was opened first with the new
+  `probes/npm/open-deployer-window.mjs` (Cosmos tx
+  `50353AF98CDBBEA4317FC764C89B0E4FA00F35CB74ED89BBEBBEAEFB3120041D`,
+  height 10952762, expiry 10959962, 50 txs). Member windows were
+  re-opened scoped to the NEW vault afterwards
+  (`open-member-windows.mjs`: member0 tx `98FD35DD…`, height 10952778;
+  member1 tx `7E95DEAE…`, height 10952780; member2 tx `F7B95EB8…`,
+  height 10952782; all expiry ~10959980, 50 txs each).
+- `live-test.mjs` now derives the 'deployer' (non-member attacker) wallet
+  from the same env seed, and is re-runnable: a fresh secretId per run
+  and request ids parsed from the `RequestOpened` receipt event instead
+  of assumed 0,1,2,3. (The first redeploy run crashed midway because
+  member0 held only 0.209 QOR — under the ~0.255 QOR cost of a 1M-gas
+  tx — and was funded 3 QOR from the deployer, tx
+  `0xd9dae434ceaf4e278f87a887036ccd4b1b397a9d820f6bdf6e6c52812bf5759b`,
+  block 10952846. Its partial state — requests 0–2 — stays on chain.)
+
+| Field | Value |
+|---|---|
+| Contract | `LockstepVault` (`contracts/LockstepVault.sol`) |
+| Address | `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4` |
+| Deploy tx | `0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf` |
+| Deploy block | 10952769 |
+| Receipt gasUsed | 2,500,000 (gas limit 5,000,000 — Diana floors receipt gasUsed at 50% of the limit) |
+| `eth_getCode` | 9,179 bytes at the address — BYTE-FOR-BYTE match with a fresh Foundry build of commit `93c9c7b` (keccak256 `0xa81317ea106c7844de7ab50daaa6f75b4f5260df4091960f29c5514a4c899cb1` on chain and in the artifact). Note: the 7,973-byte figure in earlier notes was the pre-B4 source (commit `2807a81`); B4 adds ~1,206 bytes. |
+| Deployer | `0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48` (same as the first deploy) |
+| Source pinned to | commit `93c9c7b` — the HEAD at redeploy time |
+| Machine record | `probes/npm/deployment.json` (gitignored by repo convention — the committed evidence is this section + the README) |
+| Explorer | https://explore.qore.network/tx/0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf |
+
+**Live-test run on the redeployed vault — 29/29 steps PASS**
+(`live-test.mjs`, secretId `0xe627ff8e…`, requests 3–6; machine record
+`probes/npm/live-test-results.json`, gitignored):
+
+| Step | Tx hash | Block | Receipt |
+|---|---|---|---|
+| `createSecret` (2-of-3, delay 10) | `0xa4b350c757622c51e6a21daa96404918460f82b7cd3317c0decabe28fe77fe2b` | 10952878 | success |
+| `request` #3 (expiry +100) | `0x40e16712fdf5f420f0078ff31f614a34adc1515900eda4231e87875f8241ed4c` | 10952880 | success |
+| `approve` #3 m0 | `0xdfba8ac528f8197d5ae4961d759e0a9d8cffd8435405b262f5e54c071fb24540` | 10952882 | success |
+| `approve` #3 m1 (k reached → DELAY, releaseBlock 10952893) | `0x2ea131a1fb41d8f9fbcd040b4c67a49f44262e5e790ecc49991229222d24e5ab` | 10952883 | success |
+| ATTACK duplicate approval reverts | `0xa4dc4f7135924a952a53623f8dfc33aa3e1eae735f90ba80a5776b196bd30634` | 10952885 | reverted |
+| ATTACK non-member approval reverts | `0x9780876a083ba9291b3c12e87aa99f37a2b87c46cdf5203533ad4620d6b4a4f2` | 10952886 | reverted |
+| `request` #4 (k-1 setup) | `0x2f4e95594c60210fd1ca4dc8518f3c1616110627d32a91f1ed28a1686c6d5882` | 10952887 | success |
+| `approve` #4 m0 (k-1) | `0x2b4778c4719077880704d7ed1f25b1c4e8ea8d1f825b0caa14ad9c4bc651be04` | 10952889 | success |
+| ATTACK release with k-1 reverts | `0xe6f320d7035470e74e98b1ff9c679d8bbb8ac5c4078c933360e8d5d401ffe55a` | 10952890 | reverted |
+| `veto` #3 m2 in delay | `0xfd976dfc4ca18c5259880a90c618e22525faf0a3d4b816b73f85dc870c2e8ce8` | 10952891 | success |
+| ATTACK release after veto reverts | `0xbd0582137068469ed7825a3353c12cfd371e4497af304862e16799717c496cda` | 10952892 | reverted |
+| `request` #5 (after veto) | `0x468906561c4fc900222d126071c4ff310674a6c982bb5f0ed8ba82f44a73a1db` | 10952894 | success |
+| `approve` #5 m0 | `0xa0e97b72b26b969f29b7c1a5aab6a7947362eaab141ade894a254cc05f86525e` | 10952896 | success |
+| `approve` #5 m2 | `0xd944f20ff0ce88997451242c87acd42e526baadcda4093c04a148855894607d9` | 10952898 | success |
+| ATTACK release before delay reverts | `0xb6ff8fa8d767d2bdf52c9783ccb8b7a44e2a3cf959c9ac549326a35d62ee79e1` | 10952900 | reverted |
+| ATTACK forged reseal reverts | `0xf5965f445cdae81f28efeb3a8e733aa498f3ee81550f22a83979f335625fe9f7` | 10952901 | reverted |
+| ATTACK reseal by non-approver reverts | `0x95c95eb57522770958c78ce8e12d00eb50289552d0f69b7ae019efc95fc3104e` | 10952903 | reverted |
+| `resealCommit` #5 m0 | `0x5c087aed8e3776b0034480d7fdc5bea7d7948d56fb304cac88ac6f2a4148e702` | 10952904 | success |
+| `resealCommit` #5 m2 | `0xb313e25285559270fc6197ea811413b4ba305ebfa09738ccf1bf1d9a0b93dbe9` | 10952906 | success |
+| `release` #5 after delay + k reseals | `0x8f59097fe7ca74fa83cfaa55f54fd497e8076c3f017df3aa04c7a0ec9385ca67` | 10952911 | success |
+| ATTACK veto after release reverts | `0x172bc685f92404705e9d7c3f5079327f9f6e1fe8f46237292847882620542e9b` | 10952913 | reverted |
+| `request` #6 (short expiry, +20) | `0x18c4884ef56fe97aa86c420e63cec55236aad0f20c8cd7956dc2bc2d3fc5d638` | 10952914 | success |
+| ATTACK expired request approval reverts | `0xdb144897ca43854eabaa04b075d30a1600f9a8e61a3df4f53a049ab37afbaef1` | 10952937 | reverted |
+
+Final on-chain state after the run (read live): request 3 VETOED,
+request 4 PENDING (1 approval), request 5 RELEASED, request 6 PENDING
+(expired, approval reverted). The CLI live-2 run on the same vault
+(requests 7–9, incl. the DUMMY decrypt) is recorded in
+`docs/CLI_E2E_LIVE.md`.
+
+**Security re-review of the redeployed source (29 Nov 2026, same pass
+as the redeploy):** request/secret existence is the sequential id range
+(`requestId >= nextRequestId` → `RequestNotFound`) and the `exists`
+flag (`SecretNotFound` / `SecretExists`) — no zero-field heuristic
+anywhere. Zero values are rejected at creation: `secretId == 0`
+(`InvalidSecretId`), `requester == 0` (`InvalidRequester`), empty /
+>16 / zero / duplicate members (`InvalidMembers`), `k == 0` or `> n`
+(`InvalidThreshold`), `delayBlocks == 0` or `> 17280` (`InvalidDelay`),
+`ciphertextHash == 0` (`InvalidCiphertextHash`), share-commit length
+mismatch (`InvalidShareCommits`), expiry outside
+`(block + delay, block + 17280]` (`InvalidExpiry`). Approvals, vetoes
+and reseals all run through `_liveRequest` (existence + expiry) with
+`memberIdx` bounds, bitmap double-action guards (`AlreadyApproved` /
+`AlreadyResealed`), approver-only reseal (`NotApprover`), and
+ML-DSA-87 verification against the chain-registered key with length /
+algorithm / PoP / precompile-return checks over the QoreX-prefixed
+bytes. No new vulnerability was found. Known limitations (not theft
+vectors, stated openly): `createSecret` is permissionless and the
+secretId is predictable (`keccak("lockstep-secret-v1|" + id)`), so an
+attacker can squat an id with their own members and force the owner to
+pick a new one (griefing only — no member signature can be forged);
+`request()` is permissionless, so anyone can open requests against any
+secret at their own gas cost; individual `shareCommits` may be zero
+(owner-controlled, harmless on chain — the envelope hash is checked
+off chain at reconstruct); `reasonHash` zero is allowed (harmless
+label); `registerCard` re-registration replaces the card (rotation by
+design, still needs the member's own signature); veto is unilateral by
+design (documented in the contract).
+
+### First deploy (superseded)
 
 **The funding gate is closed: `LockstepVault` is deployed on Diana.**
 The deploy did not use the faucet-blocked throwaway deployer in
@@ -250,16 +361,16 @@ the run; no secret was written anywhere).
 | Machine record | `probes/npm/deployment.json` (gitignored by repo convention — the committed evidence is this section + the README) |
 | Explorer | https://explore.qore.network/tx/0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165 |
 
-**Caveat (honest):** commit `2807a81` ("Security audit:
-request-existence check by id range, zero secretId/requester guards + 6
-attack tests"), landed AFTER this deploy, changes `LockstepVault.sol`.
-A fresh build of the current source is 7,973 bytes — NOT what is
-deployed. If the current source is adopted, `LockstepVault` must be
-redeployed and this section updated; do not present the new source as the
-deployed code. The current Foundry suite is 26/26 (was 20/20 at deploy
-time) for the same reason.
+**Caveat (honest, resolved by the redeploy above):** commit `2807a81`
+("Security audit: request-existence check by id range, zero
+secretId/requester guards + 6 attack tests"), landed AFTER the first
+deploy, changed `LockstepVault.sol` — a fresh build of that source was
+7,973 bytes, NOT what was deployed. The redeploy above (commit `93c9c7b`,
+9,179 bytes, byte-for-byte verified) closes this caveat: the deployed
+code IS the current source. The current Foundry suite is 37/37 (was
+20/20 at first-deploy time) for the same reason.
 
-**EVM window (needed for the deploy):** the live window at deploy time
+**EVM window (needed for the first deploy):** the live window at deploy time
 had only 396,965 uqor remaining and this deploy needs ~542,404 uqor, so
 a fresh unscoped window was opened for the owner account first (tx
 `E56E3884C05614DA88E043B6965AA6B42CFF81B99AAC307899A22F9952300712`,
@@ -271,21 +382,19 @@ recorded the old window's expiry/remaining budget must re-read it.
 After this deploy (plus a second small contract deploy): used 653,554
 uqor, remaining 9,346,446 uqor, 48 txs (read live at that point).
 
-**What is still NOT live:** no `createSecret` / approve / veto / release
-tx exists yet on the deployed vault — the live-test run
-(`live-test.mjs`, member windows + approve/veto/release) still needs the
-funded member accounts from `probes/npm/accounts.json` (or equivalent
-funded members) and has not been run. The Foundry tests (26/26 now; 20/20 at probe time) and the
-CLI tests are the only green runs so far. Do not claim live vault
-transactions until `live-test.mjs` produces them.
+**Live vault txs — DONE (redeploy section above):** `live-test.mjs`
+29/29 steps on the redeployed vault and the CLI live-2 run
+(`docs/CLI_E2E_LIVE.md`) produced real `createSecret` / approve /
+veto / reseal / release txs with hashes and blocks. The Foundry tests
+and the CLI tests are green alongside them.
 
 ## Numbers that are NOT yet live (honesty)
 - "0 of 289 entries use the native multisig": source file is not in this
   workspace — do NOT repeat the number in the repo/README until re-counted
   from a census present in the workspace.
 - No P0.1–P0.4 tx hashes exist yet. The contract IS now deployed (see
-  "Deployment — LIVE" above); what is still missing is any live
-  `createSecret` / approve / veto / release tx on it.
+  "Deployment — LIVE" above) and live `createSecret` / approve / veto /
+  release txs exist on the redeployed vault (tables above).
 - Foundry tests use a mock precompile that accepts only triples actually
   signed with real ML-DSA-87 keys (see `contracts/test/MockPQC.sol`) —
   the mock does NOT verify ML-DSA itself; the live Diana tests are the real

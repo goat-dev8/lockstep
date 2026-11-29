@@ -7,39 +7,43 @@ missing, what to do, and what evidence to collect.
 
 ## Status of what is already done (29 Nov 2026)
 
-- [x] `LockstepVault` deployed on Diana:
-  `0x207b05a55f740b238c649a9aa799b792536d046a`, deploy tx
-  `0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165`,
-  block 10946013, `eth_getCode` 7,950 bytes, source pinned to HEAD
-  `ad9143c` (`probes/PROBES.md` "Deployment — LIVE",
-  `probes/npm/deployment.json`).
+- [x] `LockstepVault` deployed on Diana (redeployed 29 Nov 2026):
+  `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4`, deploy tx
+  `0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf`,
+  block 10952769, `eth_getCode` 9,179 bytes, byte-for-byte match with
+  the current source (HEAD `93c9c7b`; `probes/PROBES.md` "Deployment
+  — LIVE", `probes/npm/deployment.json`). Previous vault `0x207b05a5…`
+  (block 10946013, 7,950 bytes) is superseded.
 - [x] Tests: Foundry 26/26 (20/20 at probe time + 6 attack tests from commit `2807a81`), CLI 31/31 (per README honesty table).
 - [x] QoreSeal 3-recipient seal proven offline (3/3 opened); recipient
   limits measured to 1,024.
 - [x] Option B (native multisig + CosmWasm) dropped with evidence
   (circuit breaker disables `MsgStoreCode`).
-- [ ] Live vault run (createSecret + approve + veto + release) — see §1.
+- [x] Live vault run (createSecret + approve + veto + release) — DONE 29 Nov 2026, see §1.
 - [ ] Outside team run — see §2.
 - [ ] Video — see §3.
 - [ ] Project page — see §4.
 
-## 1. Live vault run on the deployed contract — NOT DONE
+## 1. Live vault run on the deployed contract — DONE 29 Nov 2026
 
-**What is needed:** a real `createSecret` → request → k approvals →
-delay → reseals → release cycle (and a separate veto run) on the deployed
-vault `0x207b05a55f740b238c649a9aa799b792536d046a`, with tx hashes.
+**What was done:** a real `createSecret` → request → k approvals →
+delay → reseals → release cycle (and a separate veto run) on the
+redeployed vault `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4`, with tx
+hashes — `live-test.mjs` 29/29 steps (requests 3–6) and the CLI live-2
+run (requests 7–9: request 7 RELEASED with the DUMMY payload decrypted,
+request 8 VETOED, request 9 opened after the veto). Full tables in
+`probes/PROBES.md` and `docs/CLI_E2E_LIVE.md`.
 
-**Exact steps (scripts already written, in `probes/npm/`):**
+**How it was run (repeatable — scripts in `probes/npm/`):**
 
 1. Fund the four addresses in `probes/npm/accounts.json` from the testnet
    faucet (100 QOR each) — OR fund equivalent member accounts and update
    the scripts. The faucet needs a dashboard sign-in (browser); there is
    no public faucet endpoint.
-2. `node register-and-window.mjs` — register each member's PoP-proven
-   ML-DSA-87 key + open the deployer's unscoped EVM window. (The vault
-   is already deployed, so the `deploy.mjs` step is skipped; re-deploy
-   only if the working-tree contract change is adopted — see the caveat
-   in `probes/PROBES.md`.)
+2. `node open-deployer-window.mjs` — open the deployer's unscoped EVM
+   window (needed for a deploy; `register-and-window.mjs` also registers
+   the members' PoP-proven ML-DSA-87 keys on first setup). Then
+   `node deploy.mjs` for a redeploy.
 3. `node open-member-windows.mjs` — open each member's EVM window scoped
    to the vault.
 4. `node live-test.mjs` — live approve / veto / release on Diana.
@@ -120,8 +124,8 @@ vault tx exists yet (§1), no outside team run (§2), no footage.
 - Testnet addresses to list on the page (then press **Check again**):
   deployer `0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48`
   (`qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz`), vault
-  `0x207b05a55f740b238c649a9aa799b792536d046a`, plus the member
-  addresses once the live run (§1) happens. A tx from an address that is
+  `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4`, plus the member
+  addresses (live run §1 is done — see `probes/PROBES.md`). A tx from an address that is
   not listed does not count.
 - "How it's made" field: link `probes/PROBES.md` (deployment + probes),
   README honesty table, and the live-run txs once they exist.

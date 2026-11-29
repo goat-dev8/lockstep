@@ -78,7 +78,7 @@ lockstep requester reconstruct --name alice --request <id>
 # 8. Live chain checks (read-only, no funds).
 lockstep chain status
 lockstep chain kem --address 0x...
-lockstep chain vault --vault 0x207b05a55f740b238c649a9aa799b792536d046a
+lockstep chain vault --vault 0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4
 #    (code bytes + nextRequestId for the deployed vault)
 ```
 
@@ -180,8 +180,8 @@ so a signature for one can never be replayed as another (tested).
 | Diana EVM reachable, chain 9800 | **LIVE** | `chain status`: chainId 9800, blocks 10947107–10947174 during the live run, 29 Nov 2026 ~03:40 EET. `test/chain-live.test.ts` re-checks this live (3/3 pass). |
 | PQC params endpoint | **LIVE** | `GET /qorechain/pqc/v1/params` → `pqc_primary: true`. |
 | KEM registry read | **LIVE** | `GET /qorechain/pqc/v1/kem/0x000…0001` → `{"found":false,"key":null}`. A fresh address has no KEM key (test asserts this). |
-| LockstepVault deployed | **LIVE** | `0x207b05a55f740b238c649a9aa799b792536d046a`, deploy tx `0xa901ee67…`, block 10946013, 7,950 runtime bytes. Caveat: the deployed code is the pre-audit build (commit `ad9143c`); the current source adds only internal guards (no signature/message change), so every CLI selector applies to it — verified by checking the deployed bytecode contains all new selectors and none of the old ones. If the contract executor redeploys, only the vault address changes. |
-| Real tx hashes (createSecret / request / approve / veto / resealCommit / release) | **LIVE — 12 txs, all status 1** | Full list with blocks and gas in `../docs/CLI_E2E_LIVE.md`. Request 0 released and the DUMMY payload decrypted; request 1 vetoed on chain and `release()` reverts on it (static call); request 2 opened after the veto. |
+| LockstepVault deployed | **LIVE** | `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4`, deploy tx `0xd51f6cee…`, block 10952769, 9,179 runtime bytes. The deployed code IS the current source (commit `93c9c7b`) — verified byte-for-byte (eth_getCode vs fresh Foundry build, keccak256 `0x65ada096…`). The previous vault (`0x207b05a5…`, block 10946013, 7,950 bytes, commit `ad9143c`) is superseded. If the contract executor redeploys, only the vault address changes. |
+| Real tx hashes (createSecret / request / approve / veto / resealCommit / release) | **LIVE — 12 txs, all status 1 (live-1, first vault) + live-2 run on the redeployed vault** | Full list with blocks and gas in `../docs/CLI_E2E_LIVE.md`. Request 0 released and the DUMMY payload decrypted; request 1 vetoed on chain and `release()` reverts on it (static call); request 2 opened after the veto. The live-2 run repeats the same cycle on the redeployed vault (request 7 released + DUMMY decrypted, request 8 vetoed, request 9 opened after the veto). |
 | Member keys registered + EVM windows | **LIVE** | 3 test members registered ML-DSA-87 with proof of possession (`MsgRegisterPQCKeyV2`, code 0) and hold scoped EVM windows to the vault (live, expiry ~10954276+, 50 txs each). |
 | Native multisig (option B) | **NOT CLAIMED** | No P0.1/P0.2/P0.7 probe was run by this CLI work. The word "native" appears in this README only in this row. |
 | Outside-team run | **NOT DONE** | No outside team was recruited in this work. |
@@ -248,7 +248,7 @@ slow in JS. That is a test-speed fact, not a product claim.
   as prepared, NOT broadcast. The CLI never prints a fake tx hash.
   With `--vault <addr>` and a funded key it broadcasts and records the
   real hash (and throws on a reverted receipt). The deployed vault is
-  `0x207b05a55f740b238c649a9aa799b792536d046a` (see On-chain status).
+  `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4` (see On-chain status).
 - **D7 — Delay is enforced against live Diana blocks when known.**
   Quorum records `approvedAtBlock` from the live RPC; `reconstruct`
   refuses until `block >= releaseBlock` read from the chain
@@ -313,13 +313,13 @@ cli/
 
 ## Gaps (stated plainly)
 
-1. **Deployed vault is the pre-audit build.** The vault at
-   `0x207b05a55f740b238c649a9aa799b792536d046a` was deployed from commit
-   `ad9143c` (7,950 runtime bytes); the current source (commit
-   `2807a81`) adds only internal guards, no signature/message change,
-   so the CLI matches it exactly — but if the contract executor
-   redeploys the current source, the address in this README and in
-   `docs/CLI_E2E_LIVE.md` must be updated and the live run repeated.
+1. **Redeploy done 29 Nov 2026.** The vault was redeployed from the
+   current source (commit `93c9c7b`, 9,179 runtime bytes) at
+   `0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4` (deploy tx
+   `0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf`,
+   block 10952769) — byte-for-byte verified — and the live run was
+   repeated on it (`docs/CLI_E2E_LIVE.md`, live-2). The first vault
+   (`0x207b05a5…`, commit `ad9143c`, 7,950 bytes) is superseded.
 2. **No outside team, no video, no dashboard.** Out of scope for this
    CLI delivery.
 3. **Member independence is procedural, not proven.** In the live run

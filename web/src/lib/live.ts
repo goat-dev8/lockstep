@@ -34,8 +34,9 @@ export async function postRpc(body: unknown): Promise<Response> {
 export const QUORUM = { members: 3, needed: 2, delayBlocks: 100 } as const;
 
 /** The deployed vault, from the recorded snapshot (verified by eth_getCode).
-    The vault IS deployed — but no secret/approval/veto/release tx exists on
-    it yet, so every walkthrough figure stays ILLUSTRATION. */
+    The vault IS deployed and live createSecret/approve/veto/reseal/release
+    txs exist on it (see probes/PROBES.md); the walkthrough figures stay
+    ILLUSTRATION. */
 export const VAULT = {
   address: snapshot.contract.address as string,
   deployBlock: snapshot.contract.deployBlock as number,

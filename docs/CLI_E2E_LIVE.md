@@ -1,9 +1,70 @@
 # Lockstep CLI — live end-to-end on Diana (29 Nov 2026)
 
+## Redeploy run — secret `live-2` on the redeployed vault (29 Nov 2026, ~08:00 EET)
+
+The vault was redeployed from the current source (commit `93c9c7b`,
+9,179 runtime bytes, byte-for-byte verified) and the full CLI cycle was
+repeated on the new address. No secret, seed or private key is recorded
+in this file; the CLI state dir and member import files were deleted
+after the run (same policy as the first run).
+
+Vault: [`0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4`](https://explore.qore.network/address/0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4?network=testnet)
+(deploy tx `0xd51f6cee60865e288a65258c99d6da8d8d5f5abeab263dd7a5c75f3e39addcbf`,
+block 10952769, deployer `0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48`).
+Previous vault `0x207b05a55f740b238c649a9aa799b792536d046a` (block 10946013,
+7,950 bytes) is superseded; the first run below stays as its record.
+
+`secretId` bytes32: `0xa5d632e5b69f986fd3b3949a3b2b4c0dc955b68de999a8a535308f1c7f24ac6e`.
+`ciphertextHash`: `0xd90dcd325336812e4d790f0454b865c6d262b26897a28a9a597aa4469a8b97d6`.
+
+Member KEM cards (B4, new in this redeploy — `registerCard` did not exist
+on the first vault):
+
+| Member | registerCard tx | Block | KEM pubkey hash |
+|---|---|---|---|
+| alice (member0) | `0x89aea188293d9db93e08518db5252bd5401880fa7bb0475cbb6cdc414d88a8fa` | 10953024 | `0x8ae504ff…916634` |
+| bob (member1) | `0x8906ee0584f54124a28cfbced3bdbeb1391a04ef9f5265ad663ceb4599aeb592` | 10953027 | `0x70fcf792…23a13b6` |
+| carol (member2) | `0xc25c08041fedb3c8557450934f90e82b9b604161f24a3897e74cf0a91ea46014` | 10953029 | `0x48357dbd…4a9a6f5` |
+
+All three verified on chain afterwards via `getCard` (exists, hash matches).
+
+| Step | Tx hash | Block | Status |
+|---|---|---|---|
+| `createSecret` (live-2, 2-of-3, delay 10) | `0x1d6f399c9ea61cc3387af2ffe1162561fe4033769a90f6af6e85af062fa6ba13` | 10953016 | 1 |
+| `request` #7 (expiryBlock 10953140) | `0xbb7d000db6ec1e5dd019b133b924cb7c69df23461347451cb54fbe6b81d9f70b` | 10953032 | 1 |
+| `approve` #7 alice | `0x1c8117763d63a5f37fc4bd2c7a9163e1e3ea1dbdb894b9214b2745d86c7e28cd` | 10953037 | 1 |
+| `approve` #7 bob (quorum → DELAY, releaseBlock 10953050) | `0x7c0a92c9d1de0605ca51645c24ae23f7cbddecb7d9c4cdd6e15c4f060131f301` | 10953040 | 1 |
+| `resealCommit` #7 alice (envelopeHash `0xc9682ca4…33d46c`) | `0x347c2da2c649345809df3396289b23c0b71377b2bd23ef7d498b06a745ceb721` | 10953043 | 1 |
+| `resealCommit` #7 bob (envelopeHash `0x08e413a5…6aa117`) | `0xad29dc0cbcff2594d9d2abffd953f72ac37708810ed054255fdb40b68325ecd6` | 10953045 | 1 |
+| `release` #7 (after delay) | `0x31b9c069092a20dc4472d9948699f3bb001082ebbfdaca72b95cffa513ee2b95` | 10953057 | 1 |
+| `request` #8 (expiryBlock 10953170) | `0xa7c3c6be775f5669b8c2fb40e50261c18f19f1426919fca49c7bbced99264de4` | 10953062 | 1 |
+| `approve` #8 alice | `0xe89ffa5aa658bf8146edd00835168f4c485698493081b334aeca14ba2b7d5a76` | 10953065 | 1 |
+| `approve` #8 bob (quorum → DELAY, releaseBlock 10953078) | `0x2560f835078751d20049ea9f35d945bff6665796b7bd0f6981ab6a3637df38a2` | 10953068 | 1 |
+| `veto` #8 carol (in DELAY) | `0x2a3ca8ada21377fdb5e86c698bc5ae5fd35bc8cc13ddd0609f1c44a29eb03078` | 10953071 | 1 |
+| `request` #9 (secret usable after veto) | `0x42e5a7e88fcab7db5890585591c20ed422c7c3a7c7a509ceca6d259c511a62d2` | 10953077 | 1 |
+| `approve` #9 alice | `0xb6b71a2e71731b0cd439043760982a98311c914a225b1fe533ab505735977883` | 10953080 | 1 |
+| `approve` #9 bob (quorum → DELAY, releaseBlock 10953093) | `0x22a8856dc71c6c05ce633feee9e1674c9ae2ccfb13b6ce16bc8141f3d83ca046` | 10953083 | 1 |
+
+Final on-chain verification (read after the run):
+
+- Request 7: `RELEASED`, approvals 2, reseals 2, releaseBlock 10953050,
+  expiryBlock 10953140. The requester reconstructed the DEK from the 2
+  resealed shares and decrypted the payload:
+  `DUMMY-SANDBOX-CREDENTIAL lockstep-demo (DUMMY — not a real credential, testnet only)`.
+- Request 8: `VETOED`, approvals 2, reseals 0, releaseBlock 10953078.
+  `release(8)` via static call reverts as expected
+  (`WrongState(1, 3)` — expected DELAY, actual VETOED).
+- Request 9: opened after the veto, approvals 2, in DELAY
+  (releaseBlock 10953093) — the secret stays usable after a veto.
+
+## First run — secret `live-1` on the first vault (29 Nov 2026, ~03:40 EET)
+
 Date: 29 Nov 2026, ~03:40 EET. Chain: qorechain-diana, EVM chain id 9800.
 Vault: [`0x207b05a55f740b238c649a9aa799b792536d046a`](https://explore.qore.network/address/0x207b05a55f740b238c649a9aa799b792536d046a?network=testnet)
 (deploy tx `0xa901ee67c050e6db3e7429ebc0f63cd3ec954671a8712e6bbdbc2b3c7f358165`,
 block 10946013, deployer `0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48`).
+This vault is SUPERSEDED by the redeploy above; this section stays as the
+first vault's record.
 
 **Caveat (honest):** the deployed code is the pre-audit build (commit
 `ad9143c`, 7,950 runtime bytes). The current source (commit `2807a81`)
