@@ -226,31 +226,27 @@ export default function Landing() {
       {/* 7 — Dark stage */}
       <DarkStage block={chain.block} source={chain.source} />
 
-      {/* 8 — Proof wall */}
+      {/* 8 — Proof index: one row per checkable record, no marquee, no duplicates */}
       <section className="lk-proof" id="proof">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="What can be checked today." />
           <p className="lk-lead" style={{ marginTop: 14 }}>
-            No vault tx hashes exist yet, so this wall lists the records the vault will be checked against — precompiles, sizes, domains and the live chain read. Each one links to its source.
+            No vault tx hashes exist yet, so this index lists the records the vault will be checked against — precompiles, sizes, domains and the live chain read. Each one links to its source.
           </p>
-        </div>
-        <div className="lk-marquee">
-          <div className="lk-marquee__track">
-            {PROOF_CHIPS.map((c, i) =>
-              c.href ? (
-                <a key={i} className="lk-chip" href={c.href} target="_blank" rel="noreferrer"><b>{c.label}</b> ↗</a>
-              ) : (
-                <span key={i} className="lk-chip">{c.label}</span>
-              ),
-            )}
-            {/* Second copy exists only to loop the marquee: plain spans, never links. */}
+          <ol className="lk-proof__index">
             {PROOF_CHIPS.map((c, i) => (
-              <span key={`dup-${i}`} className="lk-chip" aria-hidden="true">{c.label}</span>
+              <li key={i} className="lk-proof__row">
+                <span className="lk-proof__n">{String(i + 1).padStart(2, '0')}</span>
+                <span className="lk-proof__label">{c.label}</span>
+                {c.href ? (
+                  <a href={c.href} target="_blank" rel="noreferrer">Source ↗</a>
+                ) : (
+                  <span className="lk-proof__nosrc">Recorded</span>
+                )}
+              </li>
             ))}
-          </div>
-        </div>
-        <div className="lk-wrap" style={{ marginTop: 28 }}>
-          <p className="lk-small">
+          </ol>
+          <p className="lk-small" style={{ marginTop: 28 }}>
             <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Open the Diana explorer ↗</a>
             <span className="lk-muted"> — every hash the dashboard shows later links here. Counts come from chain events, never typed by hand.</span>
           </p>
@@ -377,7 +373,7 @@ export default function Landing() {
             <h4>Check</h4>
             <Link to="/app">Open the app</Link>
             <a href="#verify">Verify it yourself</a>
-            <a href="#proof">Proof wall</a>
+            <a href="#proof">Proof index</a>
             <a href={EXPLORER} target="_blank" rel="noreferrer">Diana explorer ↗</a>
           </div>
           <div>

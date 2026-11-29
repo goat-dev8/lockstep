@@ -213,21 +213,19 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-term { background: #0d0b08; border: 1px solid #33302a; border-radius: 14px; padding: 18px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lk-term .ok { color: #8fd6a8; } .lk-term .dim { color: #8a8371; } .lk-term .brass { color: #e9dcb8; }
 
-/* Marquee */
-.lk-proof { padding: 96px 0 40px; overflow: hidden; }
-.lk-marquee { overflow: hidden; padding: 14px 0; border-block: 1px solid var(--lk-line); margin-top: 36px; }
-.lk-marquee__track { display: flex; gap: 12px; width: max-content; animation: lk-marq 48s steps(12) infinite; }
-/* Block-stepped ticker: advances one block at a time, like blocks being
-   appended — not a smooth generic scroll. */
-.lk-marquee:hover .lk-marquee__track { animation-play-state: paused; }
-@keyframes lk-marq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.lk-chip {
-  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
-  border: 1px solid var(--lk-line); background: var(--lk-surface); border-radius: 999px;
-  padding: 8px 14px; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--lk-ink-soft);
-  text-decoration: none;
+/* Proof index — one numbered row per checkable record. No marquee, no
+   duplicates: every record appears exactly once, with its source. */
+.lk-proof { padding: 96px 0; }
+.lk-proof__index { list-style: none; margin: 36px 0 0; padding: 0; border-top: 1px solid var(--lk-line); }
+.lk-proof__row { display: grid; grid-template-columns: 48px 1fr auto; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--lk-line); }
+.lk-proof__n { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--lk-brass-deep); }
+.lk-proof__label { color: var(--lk-ink); }
+.lk-proof__row a { color: var(--lk-brass-deep); white-space: nowrap; }
+.lk-proof__nosrc { font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: 1px; color: var(--lk-muted); text-transform: uppercase; }
+@media (max-width: 900px) {
+  .lk-proof__row { grid-template-columns: 32px 1fr; }
+  .lk-proof__row a, .lk-proof__nosrc { grid-column: 2; }
 }
-.lk-chip b { color: var(--lk-ink); font-weight: 600; }
 
 /* Checklist / receipt */
 /* Checklist: centred head, 2×2 cards, then a full-width paper receipt.
