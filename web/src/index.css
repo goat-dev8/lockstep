@@ -138,18 +138,89 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-lattice { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* Vault door — the opening ritual: a pinned dial of three locks that open
-   one by one with scroll, and a vault door that parts slowly. */
-.lk-vault { position: relative; height: 280vh; }
+   one by one with scroll, and a vault door that parts slowly. The hero is
+   never empty: layered brass light, faint concentric rings and paper grain
+   fill the screen behind the dial, and the dial itself is large. */
+.lk-vault {
+  position: relative; height: 280vh;
+  background:
+    radial-gradient(760px 560px at 50% 36%, rgba(233, 196, 106, 0.30), rgba(233, 196, 106, 0) 70%),
+    radial-gradient(1000px 1000px at 50% 36%, rgba(201, 161, 59, 0.12), rgba(201, 161, 59, 0) 62%),
+    repeating-radial-gradient(circle at 50% 36%, rgba(109, 82, 19, 0.055) 0 1px, transparent 1px 76px),
+    var(--lk-paper);
+}
+.lk-vault::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.55'/></svg>");
+}
 .lk-vault__pin { position: sticky; top: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 96px 0 24px; }
 .lk-vault__copy { max-width: 720px; }
 .lk-vault h1 { font-size: clamp(2.6rem, 5.6vw, 4rem); margin: 14px 0 14px; }
 .lk-vault__ctas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 22px 0 16px; }
 .lk-vault__status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 0.9rem; color: var(--lk-ink-soft); }
-.lk-vault__dial { width: min(360px, 80vw); height: auto; max-height: 36dvh; margin-top: 24px; }
+.lk-vault__dial { width: min(520px, 86vw); height: auto; max-height: 56dvh; margin-top: 20px; }
 .lk-vault__cue { font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: 2px; color: var(--lk-brass-deep); margin-top: 16px; }
+/* Light rays turn very slowly with the dial; dust motes drift. Transform and
+   opacity only, so the animation stays cheap. */
+.lk-vault__rays { transform-box: view-box; transform-origin: 320px 320px; animation: lk-rays 90s linear infinite; }
+@keyframes lk-rays { to { transform: rotate(360deg); } }
+.lk-vault__dust { opacity: 0.45; animation: lk-dust 7s ease-in-out infinite alternate; }
+@keyframes lk-dust { from { transform: translateY(0); opacity: 0.25; } to { transform: translateY(-9px); opacity: 0.7; } }
+/* Approval tally under the dial — the three members in plain text. */
+.lk-vault__tally { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+.lk-vault__chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  border: 1.5px solid var(--lk-line); background: var(--lk-surface); color: var(--lk-ink-soft);
+  font-size: 0.9rem; transition: background 0.45s var(--lk-ease), color 0.45s var(--lk-ease), border-color 0.45s var(--lk-ease);
+}
+.lk-vault__chip svg { flex: none; color: var(--lk-muted); }
+.lk-vault__chip.is-open { background: var(--lk-brass-deep); border-color: var(--lk-brass-deep); color: var(--lk-paper); }
+.lk-vault__chip.is-open svg { color: var(--lk-brass-soft); }
+.lk-vault__quorum { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; letter-spacing: 1px; color: var(--lk-brass-deep); margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .lk-vault__rays, .lk-vault__dust { animation: none; }
+}
 @media (max-width: 900px) { .lk-vault__pin { padding-top: 96px; } }
+/* On phones the copy is taller, so the dial shrinks to stay mostly in the
+   first viewport instead of sliding half off-screen. */
+@media (max-width: 900px) {
+  .lk-vault__pin { padding-top: 72px; }
+  .lk-vault__dial { width: min(320px, 78vw); max-height: 42dvh; margin-top: 12px; }
+  .lk-vault__tally { margin-top: 12px; }
+}
 
 /* Strip */
+/* Scenarios — 2×2 grid, alternating paper and dark cards. A composition
+   used nowhere else on the page. */
+.lk-scenarios { padding: 96px 0; background: var(--lk-surface); border-top: 1px solid var(--lk-line); }
+.lk-scenarios__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lk-scenarios__card { border: 1px solid var(--lk-line); border-radius: 18px; padding: 28px; background: var(--lk-paper); }
+.lk-scenarios__card.is-dark { background: var(--lk-dark); color: var(--lk-paper); border-color: var(--lk-dark); }
+.lk-scenarios__n { font-family: ui-monospace, Menlo, monospace; font-size: 13px; letter-spacing: 2px; color: var(--lk-brass-deep); }
+.lk-scenarios__card.is-dark .lk-scenarios__n { color: var(--lk-brass-soft); }
+.lk-scenarios__card h3 { font-family: "Iowan Old Style", Georgia, serif; font-size: 1.5rem; margin: 10px 0 8px; }
+.lk-scenarios__card p { color: var(--lk-ink-soft); }
+.lk-scenarios__card.is-dark p { color: #b8b09c; }
+@media (max-width: 900px) { .lk-scenarios__grid { grid-template-columns: 1fr; } }
+
+/* Judges — a horizontal sixty-second timeline: a brass rule, time markers
+   above, steps below. Nothing else on the page is laid out this way. */
+.lk-judges { padding: 96px 0; border-top: 1px solid var(--lk-line); }
+.lk-judges__track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; position: relative; padding-top: 26px; }
+.lk-judges__track::before { content: ""; position: absolute; top: 8px; left: 0; right: 0; border-top: 2px solid var(--lk-brass); }
+.lk-judges__step { position: relative; }
+.lk-judges__time { display: block; font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; color: var(--lk-brass-deep); margin-bottom: 14px; }
+.lk-judges__dot {
+  /* Sits on the brass rule: the rule is 8px from the track top, the steps
+     start 26px down, so the dot's top is 8 − 26 − 11 = −29px relative to the
+     step — centred on the rule and clear of the time label below it. */
+  position: absolute; top: -28px; left: 0; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--lk-brass-deep); color: var(--lk-paper); font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.lk-judges__step h3 { font-size: 1.15rem; margin: 14px 0 6px; }
+@media (max-width: 900px) { .lk-judges__track { grid-template-columns: 1fr; gap: 28px; } .lk-judges__track::before { display: none; } }
+
 /* Figures ledger: the same five figures as rows, not cells — a ledger, not a strip. */
 .lk-ledger { padding: 96px 0; border-top: 1px solid var(--lk-line); background: var(--lk-surface); }
 .lk-ledger__row { display: grid; grid-template-columns: 250px 1fr auto; gap: 20px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid var(--lk-line); }

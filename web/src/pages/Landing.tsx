@@ -111,7 +111,7 @@ function Shatter() {
   );
 }
 
-function DarkStage({ block, source }: { block: number; source: 'live' | 'snapshot' }) {
+function DarkStage({ block, source }: { block: number | null; source: 'live' | 'snapshot' }) {
   const [params, setParams] = useState<Record<string, unknown> | null>(null);
   useEffect(() => { fetchPqcParams().then(setParams); }, []);
   const p = params ?? snapshot.pqcParams;
@@ -144,7 +144,7 @@ function DarkStage({ block, source }: { block: number; source: 'live' | 'snapsho
         <div className="lk-term" role="log" aria-label="Live chain read" style={{ marginTop: 36 }}>
             <div><span className="dim">$ curl -s -X POST https://evm-testnet.qore.host \</span></div>
             <div><span className="dim">  -d '{`{"method":"eth_blockNumber"}`}'</span></div>
-            <div><span className="ok">{`{"jsonrpc":"2.0","result":"0x${block.toString(16)}"}`}</span> <span className="brass">← block {block.toLocaleString('en-US')}</span></div>
+            <div><span className="ok">{block === null ? '{"jsonrpc":"2.0","result":"…"} — reading the chain…' : `{"jsonrpc":"2.0","result":"0x${block.toString(16)}"}`}</span> <span className="brass">{block === null ? '← waiting for the live block height' : `← block ${block.toLocaleString('en-US')}`}</span></div>
             <div><span className="dim"># chain id</span> <span className="ok">0x2648 = 9800 (qorechain-diana)</span></div>
             <div><span className="dim"># GET /qorechain/pqc/v1/params</span></div>
             <div><span className="ok">default_signature_algo_name: "{String(p.default_signature_algo_name)}"</span></div>
@@ -223,7 +223,32 @@ export default function Landing() {
       {/* 6 — Threat shatter */}
       <Shatter />
 
-      {/* 7 — Dark stage */}
+      {/* 7 — What happens when…: four failure modes, four honest outcomes.
+          A 2×2 grid of scenario cards — a composition used nowhere else. */}
+      <section className="lk-scenarios" id="scenarios">
+        <div className="lk-wrap">
+          <Rise as="h2" className="lk-display lk-h2" text="What happens when…" />
+          <p className="lk-lead" style={{ marginTop: 14 }}>
+            The four ways a k-of-n vault gets tested in real life — and the outcome each time. No best case, no worst case hidden.
+          </p>
+          <div className="lk-scenarios__grid" style={{ marginTop: 36 }}>
+            {[
+              ['01', 'A member is away', 'The other two still open it. Two of three is the quorum — one absence changes nothing.', false],
+              ['02', 'A member vetoes', 'The request ends on the spot. A new request can open afterwards — one member cannot lock the secret forever.', true],
+              ['03', 'A member loses their key', 'The vault still opens with the other two. Lose two keys and the secret stays sealed — rotation is a listed limitation.', false],
+              ['04', 'Two members collude', 'They can release it. That is the accepted risk of k-of-n, stated on the first screen. Lockstep stops one compromised member, not k of them.', true],
+            ].map(([n, h, p, dark]) => (
+              <div key={n as string} className={`lk-scenarios__card ${dark ? 'is-dark' : ''}`} data-dark={dark ? true : undefined}>
+                <span className="lk-scenarios__n">{n as string}</span>
+                <h3>{h as string}</h3>
+                <p>{p as string}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 8 — Dark stage */}
       <DarkStage block={chain.block} source={chain.source} />
 
       {/* 8 — Proof index: one row per checkable record, no marquee, no duplicates */}
@@ -269,7 +294,7 @@ export default function Landing() {
               { to: 2000, label: 'gas per PQ signature check (flat)', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs; to be confirmed live in probes' },
             ].map((f) => (
               <div className="lk-ledger__row" key={f.label}>
-                <div className="lk-ledger__num lk-nums"><Count to={f.to} /></div>
+                <div className="lk-ledger__num lk-nums">{typeof f.to === 'number' ? <Count to={f.to} /> : '—'}</div>
                 <div className="lk-ledger__label">{f.label}</div>
                 <div><Tag kind={f.kind} title={f.title} /></div>
               </div>
@@ -306,7 +331,7 @@ export default function Landing() {
           </div>
           <div className="lk-receipt" role="log" aria-label="Verification receipt">
             <div><span className="dim">$ curl -s -X POST https://evm-testnet.qore.host -d '{`{"method":"eth_blockNumber"}`}'</span></div>
-            <div><span className="ok">{`{"result":"0x${chain.block.toString(16)}"}`}</span> <span className="dim">block {chain.block.toLocaleString('en-US')}</span></div>
+            <div><span className="ok">{chain.block === null ? '{"result":"…"} — reading the chain…' : `{"result":"0x${chain.block.toString(16)}"}`}</span> <span className="dim">{chain.block === null ? 'waiting for the live block height' : `block ${chain.block.toLocaleString('en-US')}`}</span></div>
             <div><span className="dim">$ curl -s https://api-testnet.qore.host/qorechain/pqc/v1/params</span></div>
             <div><span className="ok">pqc_primary: true · min_security_level: 5</span></div>
             <div><span className="ok">default_signature_algo_name: "dilithium5"</span></div>
@@ -318,7 +343,33 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 11 — Spec matrix */}
+      {/* 11 — Judges: verify it in sixty seconds. A horizontal timeline with
+          time markers — a composition used nowhere else on the page. */}
+      <section className="lk-judges" id="judges">
+        <div className="lk-wrap">
+          <Rise as="h2" className="lk-display lk-h2" text="Verify it in sixty seconds." />
+          <p className="lk-lead" style={{ marginTop: 14 }}>
+            Four checks, one minute, no account and no keys. This is the same list the judges get.
+          </p>
+          <div className="lk-judges__track" style={{ marginTop: 40 }}>
+            {[
+              ['0:00', 'Read the live block', 'POST eth_blockNumber to evm-testnet.qore.host. The number on this page updates every 15 seconds.'],
+              ['0:10', 'Check the PQC params', 'GET /qorechain/pqc/v1/params — dilithium5, hybrid mode required, security level 5.'],
+              ['0:25', 'Inspect the fixture', '4,627 deterministic test-vector bytes in src/data/signatureFixture.ts, sha256 in snapshot.json.'],
+              ['0:45', 'Confirm what is not claimed', 'snapshot.json says contract.deployed is false. No vault tx hashes exist — none are claimed here.'],
+            ].map(([t, h, p], i) => (
+              <div className="lk-judges__step" key={t}>
+                <span className="lk-judges__time lk-nums">{t}</span>
+                <span className="lk-judges__dot" aria-hidden>{i + 1}</span>
+                <h3>{h}</h3>
+                <p className="lk-small lk-muted">{p}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 12 — Spec matrix */}
       <section className="lk-spec">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="The bounds, in one table." />
@@ -341,7 +392,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 12 — FAQ */}
+      {/* 13 — FAQ */}
       <section className="lk-faq" id="faq">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="Asked before you ask." />
@@ -358,7 +409,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 13 — Quorum lock + footer */}
+      {/* 14 — Quorum lock + footer */}
       <ExpandingCta />
       </main>
       <footer className="lk-footer">

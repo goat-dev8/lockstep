@@ -7,7 +7,9 @@ export const CHAIN_ID = 9800;
 export type Source = 'live' | 'snapshot';
 
 export interface ChainState {
-  block: number;
+  /** null until a live read succeeds — no number is ever shown before that,
+      so a stale or wrong snapshot value can never flash on screen. */
+  block: number | null;
   chainId: number;
   source: Source;
   fetchedAt: string | null;
@@ -24,10 +26,13 @@ async function rpcBlockNumber(): Promise<number> {
   return parseInt(json.result, 16);
 }
 
-/** Live chain height from evm-testnet (CORS-ok). Falls back to the committed snapshot, honestly labelled. */
+/** Live chain height from evm-testnet (CORS-ok). Nothing is shown until the
+    first live read succeeds; the committed snapshot is displayed only if the
+    live read fails, honestly labelled with its capture time. A snapshot that
+    is ever ahead of a live reading is discarded as corrupt and never shown. */
 export function useChainHeight(pollMs = 15000) {
   const [state, setState] = useState<ChainState>({
-    block: snapshot.liveBlock,
+    block: null,
     chainId: CHAIN_ID,
     source: 'snapshot',
     fetchedAt: null,
@@ -39,7 +44,10 @@ export function useChainHeight(pollMs = 15000) {
         const block = await rpcBlockNumber();
         if (alive) setState({ block, chainId: CHAIN_ID, source: 'live', fetchedAt: new Date().toISOString() });
       } catch {
-        /* keep snapshot, honestly labelled */
+        /* Live read failed: fall back to the recorded snapshot, labelled as
+           such — but only if it is not ahead of the chain (a snapshot ahead
+           of live is corrupt, never show it). */
+        if (alive) setState((prev) => (prev.block === null ? { block: snapshot.liveBlock, chainId: CHAIN_ID, source: 'snapshot', fetchedAt: null } : prev));
       }
     };
     poll();

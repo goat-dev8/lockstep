@@ -19,7 +19,7 @@ export function Story({ steps, preview }: { steps: [string, string][]; preview: 
               ))}
             </div>
             {steps.map(([h, p], i) => (
-              <motion.div key={h} className="lk-story__step" animate={{ opacity: i === step ? 1 : 0.28 }}>
+              <motion.div key={h} className="lk-story__step" animate={{ opacity: i === step ? 1 : 0.62 }}>
                 <span className="lk-story__n">0{i + 1}</span>
                 <h3>{h}</h3>
                 <motion.p initial={false} animate={{ opacity: i === step ? 1 : 0, y: i === step ? 0 : 8 }}

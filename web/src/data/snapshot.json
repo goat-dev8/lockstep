@@ -1,8 +1,8 @@
 {
-  "capturedAt": "2026-11-29T02:35:00+02:00",
+  "capturedAt": "2026-11-29T04:48:32.978+02:00",
   "chainId": 9800,
   "rpc": "https://evm-testnet.qore.host",
-  "liveBlock": 10975275,
+  "liveBlock": 10945286,
   "chainIdHex": "0x2648",
   "pqcParams": {
     "pqc_primary": true,

@@ -6,22 +6,43 @@ import { fetchPqcParams, snapshot, useChainHeight } from '../lib/live';
 
 const EXPLORER = 'https://explore.qore.network';
 
+/* THE walkthrough state — one object, read by the secret card, the members
+   list and the audit trail below. Nothing on this page may disagree with it:
+   2 approvals (member 1 + member 2) met the 2-of-3 quorum, the delay is
+   running with 100 blocks left, and nothing is released yet.
+   Defined first: ENVELOPES and AUDIT below read it at module load. */
+const WALKTHROUGH = {
+  quorum: 2,
+  approvedMembers: [1, 2],
+  delayBlocks: 100,
+  delayRemaining: 100,
+  state: 'In delay',
+  released: false,
+};
+
 /* Fixture envelope hashes (sha256 of the envelope label, computed offline).
-   RECORDED fixture values — not chain data. */
+   RECORDED fixture values — not chain data. Member state is derived from
+   WALKTHROUGH.approvedMembers, never typed twice. */
 const ENVELOPES = [
-  { member: 'Member 1 · Ops', hash: 'f45fb3b4e3df927a48fb76ff0606715ca5d9f0166b4654a3149d184d3717d8bd', state: 'Approved', pill: 'lk-pill--ok' },
-  { member: 'Member 2 · Finance', hash: '48f1d5e5e2d79fb2e678e7fdc95bb8cf9a68e3df55668a04e8bda54bc7d36cee', state: 'Waiting', pill: 'lk-pill--wait' },
-  { member: 'Member 3 · Security', hash: '1d6d677facd209dce8d64fce26929366b3dc5ae83c9d3eb2ebca3e164f0b7e46', state: 'Veto available', pill: 'lk-pill--muted' },
-];
+  { member: 'Member 1 · Ops', hash: 'f45fb3b4e3df927a48fb76ff0606715ca5d9f0166b4654a3149d184d3717d8bd' },
+  { member: 'Member 2 · Finance', hash: '48f1d5e5e2d79fb2e678e7fdc95bb8cf9a68e3df55668a04e8bda54bc7d36cee' },
+  { member: 'Member 3 · Security', hash: '1d6d677facd209dce8d64fce26929366b3dc5ae83c9d3eb2ebca3e164f0b7e46' },
+].map((m, i) => {
+  const approved = WALKTHROUGH.approvedMembers.includes(i + 1);
+  return { ...m, state: approved ? 'Approved' : i === 2 ? 'Veto available' : 'Waiting', pill: approved ? 'lk-pill--ok' : i === 2 ? 'lk-pill--muted' : 'lk-pill--wait' };
+});
 const CIPHERTEXT_HASH = 'bc22242e94680f946b7ef55d6e873451840e2d7368eac8112c189ca67d395d38';
 
-/* Walkthrough audit trail — ILLUSTRATION. Turns LIVE (eth_getLogs) once deployed. */
+/* Walkthrough audit trail — ILLUSTRATION. Turns LIVE (eth_getLogs) once deployed.
+   Fixture blocks are derived from the recorded snapshot height, so they can
+   never drift away from the live chain the way hand-typed numbers did. */
+const fixtureBlock = (offset: number) => snapshot.liveBlock - offset;
 const AUDIT = [
-  { event: 'SecretCreated', detail: 'secret-01 · n=3, k=2, delay 100 blocks', when: 'fixture block 10,975,100' },
-  { event: 'RequestOpened', detail: 'req-01 · reason hash 0a86e143…', when: 'fixture block 10,975,112' },
-  { event: 'Approved', detail: 'member 1 · ML-DSA-87 signature, 4,627 bytes', when: 'fixture block 10,975,118' },
-  { event: 'Approved', detail: 'member 2 · ML-DSA-87 signature, 4,627 bytes', when: 'fixture block 10,975,124' },
-  { event: 'DelayStarted', detail: 'release at request block + 100', when: 'fixture block 10,975,124' },
+  { event: 'SecretCreated', detail: 'secret-01 · n=3, k=2, delay 100 blocks', when: `fixture block ${fixtureBlock(200).toLocaleString('en-US')}` },
+  { event: 'RequestOpened', detail: 'req-01 · reason hash 0a86e143…', when: `fixture block ${fixtureBlock(188).toLocaleString('en-US')}` },
+  { event: 'Approved', detail: 'member 1 · ML-DSA-87 signature, 4,627 bytes', when: `fixture block ${fixtureBlock(182).toLocaleString('en-US')}` },
+  { event: 'Approved', detail: 'member 2 · ML-DSA-87 signature, 4,627 bytes', when: `fixture block ${fixtureBlock(176).toLocaleString('en-US')}` },
+  { event: 'DelayStarted', detail: 'release at request block + 100', when: `fixture block ${fixtureBlock(176).toLocaleString('en-US')}` },
 ];
 
 export default function AppPage() {
@@ -60,7 +81,7 @@ export default function AppPage() {
           <div className="lk-cards">
             <div className="lk-card">
               <div className="lk-card__label">Diana block height</div>
-              <div className="lk-card__value lk-nums">{chain.block.toLocaleString('en-US')}</div>
+              <div className="lk-card__value lk-nums">{chain.block === null ? '—' : chain.block.toLocaleString('en-US')}</div>
               <Tag kind={chain.source === 'live' ? 'LIVE' : 'SNAPSHOT'} title={chain.source === 'live' ? 'Read from evm-testnet.qore.host on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} />
             </div>
             <div className="lk-card">
@@ -84,17 +105,23 @@ export default function AppPage() {
           <section className="lk-panel" aria-label="Demo secret status">
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
               <h2>secret-01 — sandbox admin credential</h2>
-              <span><Tag kind="ILLUSTRATION" title="Walkthrough data. Turns LIVE when the vault contract is deployed and events are read with eth_getLogs." /> <span className="lk-pill lk-pill--wait">In delay</span></span>
+              <span><Tag kind="ILLUSTRATION" title="Walkthrough data. Turns LIVE when the vault contract is deployed and events are read with eth_getLogs." /> <span className="lk-pill lk-pill--wait">{WALKTHROUGH.state}</span></span>
             </div>
             <p className="lk-small lk-muted">2-of-3 quorum · delay 100 blocks · veto ends the request. <b>Sandbox — not real.</b></p>
+            {/* State at a glance — one sentence, same numbers as the audit trail below. */}
+            <p style={{ marginTop: 10, fontSize: '1.05rem' }}>
+              <b className="lk-nums">{WALKTHROUGH.approvedMembers.length} of {WALKTHROUGH.quorum} approvals in</b>
+              {' · '}delay running, <b className="lk-nums">{WALKTHROUGH.delayRemaining} blocks left</b>
+              {' · '}{WALKTHROUGH.released ? 'released' : 'nothing released yet'} — any member can still veto.
+            </p>
             <div style={{ margin: '18px 0 8px', display: 'flex', justifyContent: 'space-between' }}>
-              <span>Approvals</span><b className="lk-nums">1 of 2 <Tag kind="ILLUSTRATION" /></b>
+              <span>Approvals</span><b className="lk-nums">{WALKTHROUGH.approvedMembers.length} of {WALKTHROUGH.quorum} <Tag kind="ILLUSTRATION" /></b>
             </div>
-            <div className="lk-progress"><i style={{ transform: 'scaleX(0.5)' }} /></div>
+            <div className="lk-progress"><i style={{ transform: `scaleX(${WALKTHROUGH.approvedMembers.length / WALKTHROUGH.quorum})` }} /></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginTop: 20 }}>
-              <div><div className="lk-card__label">Delay remaining</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }} className="lk-nums">100 blocks <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">release at request block + 100</div></div>
+              <div><div className="lk-card__label">Delay remaining</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }} className="lk-nums">{WALKTHROUGH.delayRemaining} blocks <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">release at request block + {WALKTHROUGH.delayBlocks}</div></div>
               <div><div className="lk-card__label">Veto state</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>None cast <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">any member can veto during the delay</div></div>
-              <div><div className="lk-card__label">Release event</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>Not released <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">emitted as Released(requestId, requester)</div></div>
+              <div><div className="lk-card__label">Release event</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{WALKTHROUGH.released ? 'Released' : 'Not released'} <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">emitted as Released(requestId, requester)</div></div>
             </div>
             <div className="lk-notice" style={{ marginTop: 20 }}>
               Accepted risks: if two members collude they can release this secret. One member can veto and end the request. A release reveals the secret permanently — rotation after release is the owner&apos;s job.
