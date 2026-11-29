@@ -1,0 +1,97 @@
+{
+  "auditId": "QCAIA-1795977205123-51B2FD27",
+  "status": "completed",
+  "blockchain": "ethereum",
+  "language": "solidity",
+  "framework": "EVM/Solidity",
+  "overallScore": 85,
+  "riskLevel": "MEDIUM",
+  "quantumReadiness": null,
+  "findings": [
+    {
+      "category": "Access Control",
+      "description": "The `release` function allows anyone to call it, which could lead to unauthorized secret releases if the conditions are met. While the function checks for sufficient reseals, there's no access control to ensure only authorized parties can trigger the release.",
+      "id": "ETH-001",
+      "impact": "Unauthorized release of secrets, potential compromise of sensitive information.",
+      "location": "LockstepVault.sol:371",
+      "recommendation": "Add access control modifier to restrict who can call the `release` function, or implement additional authorization logic.",
+      "severity": "HIGH",
+      "title": "Missing Access Control on Critical Functions"
+    },
+    {
+      "category": "Integer Safety",
+      "description": "The code uses bitwise operations on `approvalBitmap` and `resealBitmap`. While the current implementation uses `uint256`, which is large enough to handle up to 256 members, it's not explicitly checked that the number of members doesn't exceed the maximum allowed limit (16). This could lead to unexpected behavior if the limit changes in future versions.",
+      "id": "ETH-002",
+      "impact": "Potential incorrect behavior if member count exceeds limits or if future changes introduce overflow issues.",
+      "location": "LockstepVault.sol:140,147",
+      "recommendation": "Explicitly enforce that member count does not exceed `MAX_MEMBERS` in all relevant functions and add assertions to prevent unexpected behavior.",
+      "severity": "MEDIUM",
+      "title": "Potential Overflow in Bitmap Operations"
+    },
+    {
+      "category": "Logic Flaws",
+      "description": "The approval process relies on checking if a member has already approved using a bitmap. If multiple transactions are submitted close together, there's a risk of front-running where one transaction might overwrite another's approval state before it's fully processed.",
+      "id": "ETH-003",
+      "impact": "Potential denial-of-service or manipulation of approval counts during high-traffic periods.",
+      "location": "LockstepVault.sol:274",
+      "recommendation": "Implement a more robust mechanism to prevent race conditions, such as requiring a unique nonce or timestamp for each approval.",
+      "severity": "MEDIUM",
+      "title": "Front-Running Vulnerability in Approval Process"
+    },
+    {
+      "category": "Gas & DoS",
+      "description": "In `createSecret`, there's an unbounded loop comparing members for duplicates (`for (uint256 j = i + 1; j < members.length; j++)`). Although the maximum number of members is limited to 16, this pattern could become problematic if the limit increases significantly.",
+      "id": "ETH-004",
+      "impact": "Potential gas exhaustion if the number of members grows beyond reasonable limits.",
+      "location": "LockstepVault.sol:192",
+      "recommendation": "Consider using a mapping or set-based approach for duplicate detection to avoid nested loops.",
+      "severity": "LOW",
+      "title": "Unbounded Loop in Member Validation"
+    },
+    {
+      "category": "ERC Standards Compliance",
+      "description": "This contract does not implement any standard interfaces like ERC-20 or ERC-721, so compliance is not applicable.",
+      "id": "ETH-005",
+      "impact": "No impact on compliance.",
+      "location": "N/A",
+      "recommendation": "None required.",
+      "severity": "INFO",
+      "title": "No ERC Compliance Required"
+    }
+  ],
+  "summary": "The LockstepVault contract implements a secure multi-signature vault system with PQC verification. It includes features like delayed releases, veto mechanisms, and reseal commitments. However, there are some medium-severity concerns regarding access control, potential integer overflows, and front-running vulnerabilities. The contract also has some gas optimization opportunities.",
+  "recommendations": [
+    "Add access control to the release function to prevent unauthorized releases",
+    "Implement better protection against front-running in approval processes",
+    "Consider using mappings for member validation to improve efficiency",
+    "Ensure all critical functions have proper access controls"
+  ],
+  "gasOptimizations": [
+    "Use a mapping instead of array for member validation to reduce time complexity from O(n^2) to O(n)",
+    "Cache frequently accessed storage variables to reduce SLOADs",
+    "Consider using packed storage for small structs to save gas"
+  ],
+  "bestPractices": [
+    "Use immutable constants for precompile addresses",
+    "Validate input parameters thoroughly",
+    "Implement proper error handling with custom errors",
+    "Use view functions for read-only operations",
+    "Separate checks, effects, and interactions properly"
+  ],
+  "positiveAspects": [
+    "Well-documented with clear comments explaining design decisions",
+    "Uses PQC precompiles for secure signature verification",
+    "Implements proper message building with canonical encoding",
+    "Includes comprehensive error handling with custom errors",
+    "Follows checks-effects-interactions pattern correctly"
+  ],
+  "findingsCount": 5,
+  "criticalCount": 0,
+  "highCount": 1,
+  "mediumCount": 2,
+  "lowCount": 1,
+  "infoCount": 1,
+  "createdAt": "2026-11-29T18:33:25.123Z",
+  "isPublic": true,
+  "userEmail": "go***@gmail.com"
+}
