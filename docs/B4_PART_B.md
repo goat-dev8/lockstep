@@ -13,9 +13,9 @@ Date: 29 Nov 2026. All chain data is Diana testnet (chain id 9800).
 | Redeploy of the production vault | **DONE 29 Nov 2026** (was pending; see §2) |
 | Key file (Pattern C): encrypted export/import in the page | **LIVE** — Playwright + real qoreseal in Chromium |
 | Member without QoreX (Pattern C): browser identity, PoP, card, approve | **PROVEN LIVE 29 Nov 2026** — full E2E on Diana (see §5) |
-| Approvals via QoreX `signArbitrary` (Pattern A) | **PROBE-GATED** — QoreX refuses; see §6 |
-| QoreX veto button in the UI | **GAP** — contract/CLI/relayer support it; no UI button (see §7) |
-| Native PQ multisig (CLI-only extra) | **TODO, not built** (see §7) |
+| Approvals via QoreX `signArbitrary` (Pattern A) | **LIVE** — probe A passed live 29 Nov 2026 (4,627-byte ML-DSA-87 signature, verified on chain via `pqcVerify`); see §6 |
+| QoreX veto button in the UI | **LIVE since commit `d7092a6`** — "Veto with QoreX" button in `web/src/components/B4Panels.tsx:568` (`doVetoWithQorex` :313-355) + "Broadcast on chain" :609-617; present in the live bundle `AppPage-j9VFOrxE.js` (267,472 bytes, md5 `724cf9e74f1fa80488e404c7e9617dd3`, HTTP 200). Note: it only renders when the connected member has a request in DELAY — none is executable live today (requests 2 and 9 sit in DELAY past expiry) |
+| Native PQ multisig (CLI-only extra) | **DROPPED with evidence — governance required** (see §7) |
 
 Nothing in this repo claims a QoreX card or approval is on chain. No classical
 signature is ever presented as an approval: an approval is an ML-DSA-87
@@ -65,8 +65,8 @@ only. **Old raw signatures no longer verify.** The CLI (0.3.0) and
 
 ### Web — `web/src/lib/{wallet,keyfile,browserWallet}.ts`, `web/src/components/B4Panels.tsx`
 
-- Pattern A panel ("Member card & approvals with QoreX"): PROBE-GATED tag,
-  native-lane status, "Sign my card with QoreX", "Read my on-chain card",
+- Pattern A panel ("Member card & approvals with QoreX"): LIVE tag (since
+  probe A passed; see §6), native-lane status, "Sign my card with QoreX", "Read my on-chain card",
   per-request "Approve with QoreX" buttons that show the relayer command
   when signed. `requestSignArbitrary()` is defensive: a refusal maps to a
   human message (`{status:'signed'|'refused'|'unavailable'}`); the rest of
@@ -89,8 +89,8 @@ only. **Old raw signatures no longer verify.** The CLI (0.3.0) and
 
 Commands: `approve`, `veto`, `registerCard`. Reads the relayer seed
 transiently from `~/workspace/user/files/env.txt` (`seed=`), never prints it.
-Usage-only run verified; live use needs a real QoreX signature (Pattern A,
-still gated) or a CLI-produced signature. Example (shown by the UI after a
+Usage-only run verified; live use needs a real QoreX signature (Pattern A —
+now LIVE, see §6) or a CLI-produced signature. Example (shown by the UI after a
 QoreX sign):
 
 ```
@@ -276,26 +276,28 @@ first (the same checks the vault enforces).
 
 ## 7. Gaps and TODOs
 
-- **QoreX veto button (gap, stated):** veto via `signArbitrary` is
-  implemented at contract level (prefixed `vetoMessage`), CLI level (signs
-  the prefixed veto) and relayer level (`relay-vault.mjs veto`), but the UI
-  has no veto button — the membership panel lists PENDING requests only,
-  and a veto is only valid during DELAY. Adding it means listing DELAY
-  requests with a veto action.
-- **Native PQ multisig (TODO, not built):** a Cosmos native multisig
-  account was not built. It is not needed for approvals — the vault itself
-  is the k-of-n: each member signs with their own ML-DSA-87 key and the
-  contract counts valid signatures. A native multisig would only matter if
-  a single EVM sender for k signatures is ever wanted; if so, build it
-  CLI-only.
+- **Native PQ multisig (Option B — DROPPED with evidence, not an open
+  TODO):** a Cosmos native multisig account was not built, and it will not
+  be built in this window. `GET /cosmos/circuit/v1/disable_list` returns
+  `MsgStoreCode`, so uploading a CosmWasm contract needs governance — see
+  "Limits" in the README, which states the same. It is not needed for
+  approvals: the vault itself is the k-of-n (each member signs with their
+  own ML-DSA-87 key and the contract counts valid signatures). A native
+  multisig would only matter if a single EVM sender for k signatures is
+  ever wanted.
 - **Relayer is not live-tested end to end** (it needs a real QoreX
-  signature, Pattern A — gated). The CLI path is the working way to submit
+  signature, Pattern A — now LIVE, see §6). The CLI path is the working way to submit
   cards/approvals today.
-- **member1's testnet balance is 0.59 QOR** (590,180 uqor, checked
-  29 Nov 2026 ~08:10 EET) — it can no longer fund another Pattern C run.
-  Before re-running `pattern-c.spec.ts`, either top up member1 or switch
-  the funder/deployer in `pattern-c-live.mjs` to **member2** (~5.84 QOR).
-  member0 is at ~0.81 QOR, also too low to fund.
+- **Testnet balances (re-read live via REST, 29 Nov 2026 ~21:22 EET):**
+  member0 `qor1xwuh…` 4,178 uqor = **0.004178 QOR**; member1 `qor1mwg7…`
+  360 uqor = **0.00036 QOR**; member2 `qor1xcex…` 60,742 uqor =
+  **0.060742 QOR**; day-1 QoreX test wallet `qor1utrce…` 1,775,000 uqor =
+  **1.775 QOR** — the only available funder. (The old figures in this
+  section — member1 0.59 QOR, member2 ~5.84 QOR, member0 ~0.81 QOR — are
+  stale.) No member can pay for a single vault tx (~0.084 QOR at Diana gas
+  prices), so before re-running `pattern-c.spec.ts` or any live cycle,
+  fund the members from the test wallet — do not expect member1 or member2
+  to fund a run.
 
 ## 8. Tests (all green, 29 Nov 2026)
 
