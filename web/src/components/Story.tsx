@@ -23,8 +23,9 @@ export function Story({ steps, preview }: { steps: [string, string][]; preview: 
                 <motion.div key={h} className="lk-story__step" animate={{ opacity: i === step ? 1 : 0.28 }}>
                   <span className="lk-story__n">0{i + 1}</span>
                   <h3>{h}</h3>
-                  <motion.p initial={false} animate={{ height: i === step ? 'auto' : 0, opacity: i === step ? 1 : 0 }}
-                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} style={{ overflow: 'hidden' }}>{p}</motion.p>
+                  <motion.p initial={false} animate={{ opacity: i === step ? 1 : 0, y: i === step ? 0 : 8 }}
+                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ overflow: 'hidden', height: i === step ? 'auto' : 0 }}>{p}</motion.p>
                 </motion.div>
               ))}
             </div>

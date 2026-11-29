@@ -1,4 +1,4 @@
-import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { motion, useMotionValueEvent, useReducedMotion, useScroll } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Rise } from './bits';
@@ -32,13 +32,20 @@ export function ExpandingCta() {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'start start'] });
-  const shackleMotion = useTransform(scrollYProgress, [0.45, 0.9], [0, -42]);
   const [quorum, setQuorum] = useState(still ? { approvals: 2, blocks: 0 } : { approvals: 0, blocks: 100 });
+  const [lock, setLock] = useState(still ? { deg: -42, kx: 0, kr: 25, ko: 1 } : { deg: 0, kx: 40, kr: 0, ko: 0 });
   useMotionValueEvent(scrollYProgress, 'change', (p) => {
     if (still) return;
     const approvals = p < 0.3 ? 0 : p < 0.6 ? 1 : p < 0.9 ? 2 : 3;
     const blocks = approvals < 2 ? 100 : Math.max(0, Math.round((1 - (p - 0.6) / 0.4) * 100));
     setQuorum((q) => (q.approvals === approvals && q.blocks === blocks ? q : { approvals, blocks }));
+    /* Shackle + key are driven by explicit SVG transforms (rotate about a
+       named point), not CSS transform-origin — so the swing is exact. */
+    const deg = p < 0.45 ? 0 : p > 0.9 ? -42 : ((p - 0.45) / 0.45) * -42;
+    const kx = p < 0.55 ? 40 : p > 0.9 ? 0 : 40 - ((p - 0.55) / 0.35) * 40;
+    const kr = p < 0.6 ? 0 : p > 0.9 ? 25 : ((p - 0.6) / 0.3) * 25;
+    const ko = p < 0.55 ? 0 : p > 0.7 ? 1 : (p - 0.55) / 0.15;
+    setLock((l) => (l.deg === deg && l.kx === kx && l.kr === kr && l.ko === ko ? l : { deg, kx, kr, ko }));
   });
   const state =
     quorum.approvals < 2
@@ -53,14 +60,21 @@ export function ExpandingCta() {
         <div className="lk-final__in">
           <div className="lk-quorum" aria-hidden>
             <svg viewBox="0 0 120 120" className="lk-quorum__lock">
-              <motion.g
-                style={{ rotate: still ? -42 : shackleMotion, transformBox: 'fill-box', transformOrigin: 'left bottom' }}
-              >
+              {/* shackle swings open around its left hinge */}
+              <g transform={`rotate(${lock.deg} 42 62)`}>
                 <path d="M42 62 V44 a18 18 0 0 1 36 0 V62" fill="none" stroke="#f5f1e8" strokeWidth="9" strokeLinecap="round" />
-              </motion.g>
+              </g>
               <rect x="28" y="58" width="64" height="48" rx="9" fill="#f5f1e8" />
               <circle cx="60" cy="78" r="7" fill="#16130e" />
               <path d="M56 82 L64 82 L60 96 Z" fill="#16130e" />
+              {/* key slides in and turns 25° — painted after the body so its
+                  shaft visibly reaches the keyhole instead of hiding behind it */}
+              <g transform={`translate(${lock.kx} 0) rotate(${lock.kr} 96 78)`} opacity={lock.ko}>
+                <g stroke="#f5f1e8" strokeWidth={3} fill="none" strokeLinecap="round">
+                  <circle cx={96} cy={78} r={7} />
+                  <path d="M89 78 H64 M72 78 v6 M80 78 v6" />
+                </g>
+              </g>
             </svg>
             <div className="lk-quorum__keys">
               {['M1', 'M2', 'M3'].map((m, i) => (

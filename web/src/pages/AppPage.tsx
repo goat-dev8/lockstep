@@ -86,7 +86,7 @@ export default function AppPage() {
             <div style={{ margin: '18px 0 8px', display: 'flex', justifyContent: 'space-between' }}>
               <span>Approvals</span><b className="lk-nums">1 of 2 <Tag kind="ILLUSTRATION" /></b>
             </div>
-            <div className="lk-progress"><i style={{ width: '50%' }} /></div>
+            <div className="lk-progress"><i style={{ transform: 'scaleX(0.5)' }} /></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginTop: 20 }}>
               <div><div className="lk-card__label">Delay remaining</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }} className="lk-nums">100 blocks <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">release at request block + 100</div></div>
               <div><div className="lk-card__label">Veto state</div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>None cast <Tag kind="ILLUSTRATION" /></div><div className="lk-small lk-muted">any member can veto during the delay</div></div>
