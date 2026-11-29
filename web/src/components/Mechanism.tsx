@@ -14,14 +14,14 @@ import { Rise } from './bits';
 const STATIONS = [
   { n: '1', label: 'Seal', body: 'Owner seals three shares, one per member. Hashes only on chain.' },
   { n: '2', label: 'Approve', body: 'Two members sign with ML-DSA-87 keys. Any two of three.' },
-  { n: '3', label: 'Delay', body: '100 blocks counted down. Any one member can veto; a veto ends it.' },
+  { n: '3', label: 'Delay', body: '10 blocks counted down. Any one member can veto; a veto ends it.' },
   { n: '4', label: 'Release', body: 'Members re-seal shares to the requester. The secret opens, once.' },
 ];
 
 const READOUT = [
   'station 1 of 4 — sealed: 3 shares, hashes on chain',
   'station 2 of 4 — approvals 2 of 3 · ML-DSA-87',
-  'station 3 of 4 — delay 100 blocks · any veto still stops it',
+  'station 3 of 4 — delay 10 blocks · any veto still stops it',
   'station 4 of 4 — delay done · the secret opens, once',
 ];
 
@@ -160,7 +160,7 @@ export function Mechanism() {
               fill={i < ticks ? '#8c6a1f' : 'transparent'} stroke="#8c6a1f" strokeWidth={1.5} />
           ))}
           <text x={480} y={606} textAnchor="middle" fontSize={11} letterSpacing={1}
-            fill="#4c463a" fontFamily="ui-monospace, Menlo, monospace">100 blocks</text>
+            fill="#4c463a" fontFamily="ui-monospace, Menlo, monospace">10 blocks</text>
 
           {/* station 4 — shackle swings open at the end */}
           <RingLock cx={LOCKS[3].cx} cy={LOCKS[3].cy} open shackleDeg={shackleDeg} />

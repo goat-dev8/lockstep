@@ -41,7 +41,7 @@ const RITUAL_STEPS = [
   { id: 'seal', n: '01', label: 'Seal', at: 0, detail: 'The owner seals three shares — one per member. Only hashes go on chain.' },
   { id: 'request', n: '02', label: 'Request', at: 0.15, detail: 'Any member opens a request with a reason hash. The request is public; the secret is not.' },
   { id: 'approve', n: '03', label: 'Approve', at: 0.48, detail: 'Two members sign with ML-DSA-87 keys. At 2 of 3 the delay starts.' },
-  { id: 'delay', n: '04', label: 'Delay', at: 0.55, detail: 'One hundred blocks. Any member can veto — a veto ends the request.' },
+  { id: 'delay', n: '04', label: 'Delay', at: 0.55, detail: 'Ten blocks. Any member can veto — a veto ends the request.' },
   { id: 'release', n: '05', label: 'Release', at: 0.9, detail: 'Members re-seal their shares to the requester. The secret opens, once.' },
 ];
 
@@ -297,7 +297,7 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
             Vault <a href={`https://explore.qore.network/address/${VAULT.address}`} target="_blank" rel="noreferrer">{shortAddr}</a>
             <span className="lk-vault__hide-m">{' '}· deployed block {VAULT.deployBlock.toLocaleString('en-US')}</span>
             {' '}· Diana block {chain.block === null ? '—' : chain.block.toLocaleString('en-US')}
-            {' '}· quorum 2 of 3 · delay 100 blocks
+            {' '}· quorum 2 of 3 · delay 10 blocks
           </p>
         </div>
 

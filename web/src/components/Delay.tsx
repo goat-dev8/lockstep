@@ -4,16 +4,17 @@ import { Rise } from './bits';
 
 /**
  * Delay — the vault opens slowly. A full-bleed dark band with one giant
- * number: 100 blocks counting down as you scroll through the section, and
- * a hundred block ticks filling behind it. Any one member can veto while
+ * number: 10 blocks counting down as you scroll through the section, and
+ * ten block ticks filling behind it. Any one member can veto while
  * the number is still falling. Scroll is the only input; reduced motion
  * shows the delay already done.
  *
- * The number is an ILLUSTRATION of the configured 100-block delay, shown by
- * scrolling — it is not a live countdown, because no live request is running.
+ * The number is an ILLUSTRATION of the live 10-block delay (getSecret
+ * delayBlocks = 10, verified live 29 Nov 2026), shown by scrolling — it is
+ * not a live countdown, because no live request is running.
  * The copy says so, twice, so the figure can never be read as a real timer.
  */
-const TOTAL = 100;
+const TOTAL = 10;
 
 export function Delay() {
   const ref = useRef<HTMLElement>(null);
@@ -30,17 +31,17 @@ export function Delay() {
     <section className="lk-delay" data-dark id="delay" ref={ref}>
       <div className="lk-wrap" style={{ textAlign: 'center' }}>
         <p className="lk-mono" style={{ color: '#b8b09c', letterSpacing: 3, fontSize: 12 }}>THE DELAY</p>
-        <Rise as="h2" className="lk-display lk-h2" text="One hundred blocks. Nobody can rush it." />
+        <Rise as="h2" className="lk-display lk-h2" text="Ten blocks. Nobody can rush it." />
         <p className="lk-lead" style={{ marginTop: 14, color: '#b8b09c' }}>
           After two approvals, the release waits out a delay counted in blocks — never wall time.
           Any one member can veto; a veto ends the request.
         </p>
         <p className="lk-small" style={{ marginTop: 10, color: '#8a8371' }}>
-          Illustration — the configured {TOTAL}-block delay, shown by scrolling. No live request is running.
+          Illustration — the live {TOTAL}-block delay, shown by scrolling. No live request is running.
         </p>
         <div className="lk-delay__num lk-nums" aria-live="polite">{left}</div>
         <p className="lk-mono" style={{ color: '#b8b09c', letterSpacing: 2, fontSize: 13 }}>
-          {left === 0 ? 'DELAY DONE — THE SECRET MAY OPEN (IN THIS ILLUSTRATION)' : 'BLOCKS IN THE CONFIGURED DELAY — SCROLL TO WATCH IT ELAPSE'}
+          {left === 0 ? 'DELAY DONE — THE SECRET MAY OPEN (IN THIS ILLUSTRATION)' : 'BLOCKS IN THE LIVE DELAY — SCROLL TO WATCH IT ELAPSE'}
         </p>
         <div className="lk-delay__ticks" aria-hidden>
           {Array.from({ length: TOTAL }).map((_, i) => (

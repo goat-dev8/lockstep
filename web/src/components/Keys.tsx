@@ -18,7 +18,7 @@ const MEMBERS = [
   },
   {
     id: 'M3', role: 'Security', bow: 'hex' as const, teeth: [172],
-    body: 'Audits every request and holds the veto. Holds one sealed share; any one member can stop a release during the delay.',
+    body: 'Audits every request. Holds one sealed share; any one member — including this one — can stop a release with a veto during the delay.',
   },
 ];
 

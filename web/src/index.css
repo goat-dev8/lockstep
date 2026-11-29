@@ -544,7 +544,7 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 /* Release pipeline (dashboard): three stages, each with its own state.
    A single bar once read 100% while nothing was released; the stages are
    honest instead — done is solid brass, in-progress is hatched (the delay
-   just started, 0 of 100 blocks elapsed), pending is an empty track. */
+   just started, 0 of 10 blocks elapsed), pending is an empty track. */
 .lk-pipeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 640px) { .lk-pipeline { grid-template-columns: 1fr; } }
 .lk-pipeline__bar { height: 10px; border-radius: 999px; background: #e8e2d2; overflow: hidden; }

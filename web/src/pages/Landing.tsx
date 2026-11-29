@@ -25,12 +25,14 @@ const STORY_STEPS: [string, string][] = [
 
 function DevicePreview({ step }: { step: number }) {
   /* Staged walkthrough, simulated on this page — the numbers are always
-     "N of 3 members" (see QUORUM in lib/live), and the delay is the
-     configured 100 blocks. No live vault event exists yet. */
+     "N of 3 members" (see QUORUM in lib/live), and the delay is the live
+     10 blocks. Live vault events DO exist on the deployed vault
+     (nextRequestId is 10: requests 0–9, including a veto and a release —
+     read live on /app); this preview stays staged anyway. */
   const states = [
     { title: 'secret-01 · sandbox credential', rows: [['State', 'Locked'], ['Approvals', '0 of 3'], ['Delay', '—'], ['Veto', 'none']] },
     { title: 'secret-01 · request req-01 open', rows: [['State', 'Request open'], ['Approvals', '0 of 3'], ['Delay', '—'], ['Veto', 'none']] },
-    { title: 'secret-01 · delay running', rows: [['State', 'In delay'], ['Approvals', '2 of 3 · quorum met'], ['Delay', '100 blocks left'], ['Veto', 'none yet']] },
+    { title: 'secret-01 · delay running', rows: [['State', 'In delay'], ['Approvals', '2 of 3 · quorum met'], ['Delay', '10 blocks left'], ['Veto', 'none yet']] },
     { title: 'secret-01 · released', rows: [['State', 'Released'], ['Approvals', '2 of 3 · quorum met'], ['Delay', 'done'], ['Veto', 'none']] },
   ];
   const s = states[step];
@@ -46,7 +48,7 @@ function DevicePreview({ step }: { step: number }) {
         ))}
         <div className="lk-device__bar"><i style={{ transform: `scaleX(${[0, 0.08, 0.66, 1][step]})` }} /></div>
         <p className="lk-small lk-muted" style={{ marginTop: 16, color: '#8a8371' }}>
-          Step {step + 1} of 4 — the 30-second demo beat. Staged walkthrough, simulated on this page: no live vault events exist yet. Once a real request runs on the deployed vault, approvals, delay and release will be read from chain events.
+          Step {step + 1} of 4 — the 30-second demo beat. Staged walkthrough, simulated on this page. Live requests 0–9 already exist on the deployed vault (including a veto and a release) — the live table on /app reads them; this preview stays staged.
         </p>
       </div>
     </div>
@@ -139,7 +141,7 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
             ['Seal', 'Owner seals three shares, one per member. Hashes only on chain.'],
             ['Request', 'A member opens req-01 with a reason hash.'],
             ['Approve', 'Two members sign the approval message with ML-DSA-87 keys.'],
-            ['Delay', '100 blocks. Any member can veto; a veto ends the request.'],
+            ['Delay', '10 blocks. Any member can veto; a veto ends the request.'],
             ['Release', 'Members re-seal shares to the requester. The secret opens, once.'],
           ].map(([h, body], i) => (
             <div className={`lk-stage__step ${i === active ? 'is-active' : ''}`} key={h}>
@@ -198,7 +200,7 @@ const FAQ: [string, string][] = [
   ['What if a member loses their key or refuses to approve?', 'A 2-of-3 vault still opens with the other two. If two members are gone, the secret stays sealed. Key rotation and member replacement are not built yet and are listed as a limitation.'],
   ['Is the demo secret real?', 'No. It is a sandbox credential created for this demo, labelled sandbox on the first screen. No real production credential is ever put on a public chain.'],
   ['Where do the sealed envelopes live?', 'In an object store the team controls. The envelopes are encrypted to members, so a leak exposes hashes and ciphertext only — but if the store goes down, nobody can fetch envelopes until it is back.'],
-  ['What does it cost?', 'Approvals are EVM transactions on Diana testnet. The flat verification figure (2,000 gas per PQ signature check) is source-read from the docs and still to be confirmed live; the receipt below shows the checks that have actually run.'],
+  ['What does it cost?', 'A full approve() transaction costs 750,000 gas on chain (receipts 0x1c811776… and 0x7c0a92c9…, Nov 2026) — about 0.084 QOR at 112.5 gwei. The 2,000-gas figure is only the pqcVerify precompile check inside that transaction, 375× less than the whole thing. createSecret costs 1,500,000 gas.'],
 ];
 
 export default function Landing() {
@@ -222,7 +224,7 @@ export default function Landing() {
         <Keys />
       </Suspense>
 
-      {/* 4 — The delay: a hundred blocks, counted down */}
+      {/* 4 — The delay: ten blocks, counted down */}
       <Suspense fallback={<div style={{ minHeight: 480 }} aria-hidden />}>
         <Delay />
       </Suspense>
@@ -303,7 +305,7 @@ export default function Landing() {
               { to: 4627, label: 'bytes in one ML-DSA-87 signature', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs and core source; to be confirmed live in probes' },
               { to: 2592, label: 'bytes in one ML-DSA-87 public key', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs and core source; to be confirmed live in probes' },
               { to: 16, label: 'maximum members in one set', kind: 'RECORDED' as const, title: 'Source-read from QoreChain core source (multisig.go); to be confirmed live in probes' },
-              { to: 2000, label: 'gas per PQ signature check (flat)', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs; to be confirmed live in probes' },
+              { to: 750000, label: 'gas per approve() transaction, on chain', kind: 'LIVE' as const, title: 'Receipts 0x1c811776… / 0x7c0a92c9… record 750,000 gas used (limit 1,500,000); the 2,000-gas pqcVerify precompile check is inside it' },
             ].map((f) => (
               <div className="lk-ledger__row" key={f.label}>
                 <div className="lk-ledger__num lk-nums">{typeof f.to === 'number' ? <Count to={f.to} /> : '—'}</div>
@@ -350,7 +352,7 @@ export default function Landing() {
             <div><span className="ok">hybrid_signature_mode_name: "required"</span></div>
             <div><span className="dim">$ sha256sum src/data/signatureFixture.ts</span></div>
             <div><span className="ok">{SIGNATURE_FIXTURE_SHA256.slice(0, 32)}…</span></div>
-            <div><span className="brass">4 checks · 4 passed · {chain.source === 'live' ? 'chain read live' : 'chain read from snapshot ' + snapshot.capturedAt}</span></div>
+            <div><span className="brass">4 checks · 2 read live, 1 fixture, 1 recorded · {chain.source === 'live' ? 'chain read live' : 'chain read from snapshot ' + snapshot.capturedAt}</span></div>
           </div>
           <p className="lk-small lk-muted" style={{ marginTop: 12 }}>
             Raw values: the chain calls ML-DSA-87 &quot;dilithium5&quot;, and hybrid mode &quot;required&quot; means signatures must be hybrid — classical-only is not accepted.
@@ -362,9 +364,9 @@ export default function Landing() {
           time markers — a composition used nowhere else on the page. */}
       <section className="lk-judges" id="judges">
         <div className="lk-wrap">
-          <Rise as="h2" className="lk-display lk-h2" text="Verify it in sixty seconds." />
+          <Rise as="h2" className="lk-display lk-h2" text="Check the chain in sixty seconds." />
           <p className="lk-lead" style={{ marginTop: 14 }}>
-            Four checks, one minute, no account and no keys. This is the same list the judges get.
+            Four read-only checks, one minute, no account and no keys. They confirm the chain is readable and the vault is deployed — they do not run an approval, veto or release. This is the same list the judges get.
           </p>
           <div className="lk-judges__track" style={{ marginTop: 40 }}>
             {[
@@ -396,7 +398,7 @@ export default function Landing() {
               <tr><td>Public key checked</td><td className="lk-mono">ML-DSA-87 · 2,592 bytes</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Seal</td><td className="lk-mono">ML-KEM-1024 envelopes, one per member</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Members</td><td className="lk-nums">n ≤ 16, threshold k set at creation</td><td><Tag kind="RECORDED" /></td></tr>
-              <tr><td>Verification cost</td><td className="lk-nums">2,000 gas per PQ signature check (flat, docs)</td><td><Tag kind="RECORDED" /></td></tr>
+              <tr><td>Verification cost</td><td className="lk-nums">750,000 gas per approve() tx on chain; the pqcVerify check inside it is 2,000 gas (flat, docs)</td><td><Tag kind="LIVE" title="Receipts 0x1c811776… / 0x7c0a92c9… record 750,000 gas used" /></td></tr>
               <tr><td>Delay</td><td>Counted in blocks, never wall time</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Veto</td><td>Any one member, during the delay only; ends the request</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Audit</td><td>Every approval, veto, re-seal and release is an on-chain event</td><td><Tag kind="RECORDED" /></td></tr>

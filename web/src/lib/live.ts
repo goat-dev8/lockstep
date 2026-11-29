@@ -29,9 +29,12 @@ export async function postRpc(body: unknown): Promise<Response> {
 
 /** The vault's quorum — THE single source of truth, read by the hero, the
     walkthrough, the mechanism and the dashboard. 3 members; 2 must approve.
-    Nothing on any page may state the quorum any other way: approvals are
-    always "N of 3 members", and the threshold is always "2 needed". */
-export const QUORUM = { members: 3, needed: 2, delayBlocks: 100 } as const;
+    The delay is per-secret on chain; the live secret's delayBlocks reads
+    10 (getSecret, verified live 29 Nov 2026 at block 10,982,558), so every
+    page states 10 blocks — never 100. Nothing on any page may state the
+    quorum or the delay any other way: approvals are always "N of 3
+    members", and the threshold is always "2 needed". */
+export const QUORUM = { members: 3, needed: 2, delayBlocks: 10 } as const;
 
 /** The deployed vault, from the recorded snapshot (verified by eth_getCode).
     The vault IS deployed and live createSecret/approve/veto/reseal/release

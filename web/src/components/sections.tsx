@@ -25,19 +25,20 @@ export function SvgCheck({ on }: { on: boolean }) {
 /**
  * Quorum lock — the Lockstep final CTA. Scroll drives the mechanism itself:
  * three member keys arrive in step; the moment the second approval lands the
- * shackle swings open and the veto delay counts down block by block (100 → 0).
+ * shackle swings open and the veto delay counts down block by block (10 → 0,
+ * the live delay — see QUORUM in lib/live).
  * No generic expanding card: the lock opening IS the animation.
  */
 export function ExpandingCta() {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'start start'] });
-  const [quorum, setQuorum] = useState(still ? { approvals: 2, blocks: 0 } : { approvals: 0, blocks: 100 });
+  const [quorum, setQuorum] = useState(still ? { approvals: 2, blocks: 0 } : { approvals: 0, blocks: 10 });
   const [lock, setLock] = useState(still ? { deg: -42, kx: 0, kr: 25, ko: 1 } : { deg: 0, kx: 40, kr: 0, ko: 0 });
   useMotionValueEvent(scrollYProgress, 'change', (p) => {
     if (still) return;
     const approvals = p < 0.3 ? 0 : p < 0.6 ? 1 : p < 0.9 ? 2 : 3;
-    const blocks = approvals < 2 ? 100 : Math.max(0, Math.round((1 - (p - 0.6) / 0.4) * 100));
+    const blocks = approvals < 2 ? 10 : Math.max(0, Math.round((1 - (p - 0.6) / 0.4) * 10));
     setQuorum((q) => (q.approvals === approvals && q.blocks === blocks ? q : { approvals, blocks }));
     /* Shackle + key are driven by explicit SVG transforms (rotate about a
        named point), not CSS transform-origin — so the swing is exact. */
@@ -84,7 +85,7 @@ export function ExpandingCta() {
             <p className="lk-quorum__state">{state}</p>
           </div>
           <Rise as="h2" className="lk-display" text="Check the vault before you trust it." />
-          <p>Read-only. No keys, no signing, no secrets typed into a page. The dashboard shows what the chain says — approvals, vetoes, blocks.</p>
+          <p>Read-only here. No keys, no signing, no secrets typed into a page. The dashboard mixes live chain data with staged walkthrough panels — every panel is tagged LIVE or ILLUSTRATION, so you can tell which is which.</p>
           <p className="lk-small" style={{ color: '#b8b09c' }}>The lock above is a scroll-driven illustration of the walkthrough — no live request is running.</p>
           <Link to="/app" className="lk-btn lk-btn--light"><span>Open the app</span><span className="lk-btn__arrow">→</span></Link>
           <p className="lk-final__note">Testnet only. The demo secret is a sandbox credential, never a real one.</p>

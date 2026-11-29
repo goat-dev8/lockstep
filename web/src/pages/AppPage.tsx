@@ -37,11 +37,11 @@ const ALGO_NAME: Record<string, string> = { dilithium5: 'ML-DSA-87' };
 /* THE walkthrough state — one object, read by the secret card, the members
    list and the audit trail below. Nothing on this page may disagree with it:
    2 of 3 members approved (member 1 + member 2), meeting the 2-of-3 quorum,
-   the delay is running with 100 blocks left, and nothing is released yet.
+   the delay is running with 10 blocks left, and nothing is released yet.
    The vault IS deployed (see VAULT) — and live requests now exist on it
    (see the LIVE vault panel above this walkthrough). This walkthrough is
-   still a staged demo (ILLUSTRATION), not chain data: its delay is 100
-   blocks while the live secret's delay is 10, and its secret is not the
+   still a staged demo (ILLUSTRATION), not chain data: its delay is 10
+   blocks, the same as the live secret's, but its secret is not the
    live one. Defined first: ENVELOPES and AUDIT below read it at module load. */
 const WALKTHROUGH = {
   members: QUORUM.members,
@@ -71,11 +71,11 @@ const CIPHERTEXT_HASH = 'bc22242e94680f946b7ef55d6e873451840e2d7368eac8112c189ca
    never drift away from the live chain the way hand-typed numbers did. */
 const fixtureBlock = (offset: number) => snapshot.liveBlock - offset;
 const AUDIT = [
-  { event: 'SecretCreated', detail: 'secret-01 · n=3, k=2, delay 100 blocks', when: `fixture block ${fixtureBlock(200).toLocaleString('en-US')}` },
+  { event: 'SecretCreated', detail: 'secret-01 · n=3, k=2, delay 10 blocks', when: `fixture block ${fixtureBlock(200).toLocaleString('en-US')}` },
   { event: 'RequestOpened', detail: 'req-01 · reason hash 0a86e143…', when: `fixture block ${fixtureBlock(188).toLocaleString('en-US')}` },
   { event: 'Approved', detail: 'member 1 · ML-DSA-87 signature, 4,627 bytes', when: `fixture block ${fixtureBlock(182).toLocaleString('en-US')}` },
   { event: 'Approved', detail: 'member 2 · ML-DSA-87 signature, 4,627 bytes', when: `fixture block ${fixtureBlock(176).toLocaleString('en-US')}` },
-  { event: 'DelayStarted', detail: 'release at request block + 100', when: `fixture block ${fixtureBlock(176).toLocaleString('en-US')}` },
+  { event: 'DelayStarted', detail: 'release at request block + 10', when: `fixture block ${fixtureBlock(176).toLocaleString('en-US')}` },
 ];
 
 const STATUS_PILL: Record<string, string> = {
@@ -282,7 +282,7 @@ export default function AppPage() {
             <FactRows label="Sandbox notice" rows={[
               { label: 'Vault', value: (<span><a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address.slice(0, 10)}…</a>{' · '}block {VAULT.deployBlock.toLocaleString('en-US')}</span>), status: <Tag kind="LIVE" title="Deployed, verified by eth_getCode; live requests exist on it — see Live vault state below" /> },
               { label: 'Live data', value: 'Chain height, live vault state and membership — read on this visit.', status: <Tag kind="LIVE" title="nextRequestId, getRequest and getSecret, read from evm-testnet.qore.host on this visit" /> },
-              { label: 'Walkthrough', value: 'Staged demo below. Its delay is 100 blocks; the live secret’s delay is 10.', status: <Tag kind="ILLUSTRATION" title="Walkthrough data. It is not the live secret." /> },
+              { label: 'Walkthrough', value: 'Staged demo below. Its delay is 10 blocks, the same as the live secret’s delay.', status: <Tag kind="ILLUSTRATION" title="Walkthrough data. It is not the live secret." /> },
             ]} />
           </div>
 
@@ -553,7 +553,7 @@ export default function AppPage() {
               { label: 'Delay', value: (<span><b className="lk-nums">{WALKTHROUGH.delayRemaining} blocks left</b>{' · '}release at request block + {WALKTHROUGH.delayBlocks}</span>), status: <span className="lk-pill lk-pill--wait">In delay</span> },
               { label: 'Release', value: WALKTHROUGH.released ? 'Released' : 'Nothing released yet — emitted as Released(requestId, requester)', status: <span className="lk-pill lk-pill--muted">Not released</span> },
               { label: 'Veto', value: 'None cast — any member can still veto.', status: <span className="lk-pill lk-pill--muted">Available</span> },
-              { label: 'Walkthrough', value: 'Staged demo — not the live secret above (live delay: 10 blocks).', status: <Tag kind="ILLUSTRATION" title="Walkthrough data, not the live secret." /> },
+              { label: 'Walkthrough', value: 'Staged demo — not the live secret above (same 10-block delay, different secret).', status: <Tag kind="ILLUSTRATION" title="Walkthrough data, not the live secret." /> },
             ]} />
             {/* Release pipeline — three stages, not one bar. The old single
                 bar read 100% (2 of 2 approvals) while nothing was released;
@@ -584,10 +584,13 @@ export default function AppPage() {
             </div>
           </section>
 
-          {/* Members */}
+          {/* Members — walkthrough roles, not the live member set */}
           <section className="lk-panel" aria-label="Members">
-            <h2>Members — 3 of 3 enrolled</h2>
-            <p className="lk-panel__lead">Each member registers their own key from their own device. No member key is entered here.</p>
+            <div className="lk-panel__head">
+              <h2>Members — 3 of 3 enrolled</h2>
+              <Tag kind="ILLUSTRATION" title="Walkthrough roles (Ops / Finance / Security), not the live member set. The live members are the addresses in Live vault state above." />
+            </div>
+            <p className="lk-panel__lead">Walkthrough roles for the staged demo — not the live members. Each member registers their own key from their own device. No member key is entered here.</p>
             {ENVELOPES.map((m) => (
               <div className="lk-member" key={m.member}>
                 <div>
