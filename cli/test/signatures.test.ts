@@ -23,7 +23,7 @@ import {
   verifyMlDsa,
   verifyMlDsaPqc,
 } from '../src/crypto.js';
-import { approveMessage, vetoMessage, resealMessage } from '../src/messages.js';
+import { approveMessage, vetoMessage, resealMessage, cardMessage, withSignArbitraryPrefix, SIGN_ARBITRARY_PREFIX } from '../src/messages.js';
 import {
   ML_DSA_87_PUBLIC_KEY_LENGTH,
   ML_DSA_87_SECRET_KEY_LENGTH,
@@ -148,5 +148,55 @@ describe('message formats (domain separation)', () => {
     expect(() => approveMessage({ ...base, secretId: 'demo-1' })).toThrow(/bytes32/);
     expect(() => approveMessage({ ...base, vault: '0x1234' })).toThrow(/address/);
     expect(() => resealMessage({ ...base, memberIdx: 0, envelopeHash: 'short' })).toThrow(/bytes32/);
+  });
+});
+
+describe('B4: signArbitrary prefix + member card', () => {
+  it('prefix is exactly the QoreX signArbitrary prefix (docs + ProbeVerifier proof)', () => {
+    expect(SIGN_ARBITRARY_PREFIX).toBe('qorechain-msg-v1|qorechain-diana|');
+    const data = approveMessage({
+      vault: '0x1111111111111111111111111111111111111111',
+      secretId: `0x${'ab'.repeat(32)}`,
+      requestId: 0,
+      requester: '0x2222222222222222222222222222222222222222',
+      expiryBlock: 10946500,
+    });
+    const signed = withSignArbitraryPrefix(data);
+    expect(Buffer.from(signed).toString('utf8')).toBe(
+      'qorechain-msg-v1|qorechain-diana|' + Buffer.from(data).toString('utf8'),
+    );
+  });
+
+  it('a signature over the prefixed bytes verifies; the raw-data signature does NOT verify as prefixed', () => {
+    const kp = generateMlDsaKeypair();
+    const data = approveMessage({
+      vault: '0x1111111111111111111111111111111111111111',
+      secretId: `0x${'ab'.repeat(32)}`,
+      requestId: 0,
+      requester: '0x2222222222222222222222222222222222222222',
+      expiryBlock: 10946500,
+    });
+    const signed = withSignArbitraryPrefix(data);
+    const sig = signMlDsa(kp.secretKey, signed);
+    expect(verifyMlDsa(kp.publicKey, signed, sig)).toBe(true);
+    // The old raw-data signature must not pass as a prefixed one.
+    const rawSig = signMlDsa(kp.secretKey, data);
+    expect(verifyMlDsa(kp.publicKey, signed, rawSig)).toBe(false);
+    expect(verifyMlDsa(kp.publicKey, data, sig)).toBe(false);
+  });
+
+  it('card message has the exact canonical format', () => {
+    const text = Buffer.from(
+      cardMessage({
+        vault: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        member: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        kemPubkeyHash: `0x${'33'.repeat(32)}`,
+      }),
+    ).toString('utf8');
+    expect(text).toBe(
+      'lockstep-card-v1|9800|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|' +
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|' +
+        '33'.repeat(32),
+    );
   });
 });

@@ -49,6 +49,9 @@ export const DEPLOYED_VAULT_BLOCK = 10946013;
  * - resealCommit: (uint256, uint8, bytes32, bytes).
  * - release: (uint256).
  * - approveMessage / vetoMessage / resealMessage view builders (B-HIGH-2).
+ * - B4: approveSignedMessage / vetoSignedMessage / resealSignedMessage /
+ *   cardMessage / cardSignedMessage — the PREFIXED bytes the vault verifies
+ *   (QoreX signArbitrary form). registerCard / getCard (member KEM cards).
  * - getSecret / getRequest / hasApproved / hasResealed / nextRequestId views.
  */
 export const VAULT_ABI = [
@@ -61,6 +64,14 @@ export const VAULT_ABI = [
   'function approveMessage(uint256 requestId) view returns (bytes)',
   'function vetoMessage(uint256 requestId) view returns (bytes)',
   'function resealMessage(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash) view returns (bytes)',
+  'function signedMessage(bytes message) view returns (bytes)',
+  'function approveSignedMessage(uint256 requestId) view returns (bytes)',
+  'function vetoSignedMessage(uint256 requestId) view returns (bytes)',
+  'function resealSignedMessage(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash) view returns (bytes)',
+  'function cardMessage(address member, bytes32 kemPubkeyHash) view returns (bytes)',
+  'function cardSignedMessage(address member, bytes32 kemPubkeyHash) view returns (bytes)',
+  'function registerCard(address member, bytes32 kemPubkeyHash, bytes sig)',
+  'function getCard(address member) view returns (bytes32 kemPubkeyHash, uint256 registeredAt, bool exists)',
   'function getSecret(bytes32 secretId) view returns (address[] members, uint8 k, uint16 delayBlocks, bytes32[] shareCommits, bytes32 ciphertextHash)',
   'function getRequest(uint256 requestId) view returns (bytes32 secretId, address requester, uint256 expiryBlock, uint256 approvalCount, uint256 resealCount, uint256 releaseBlock, uint8 status)',
   'function hasApproved(uint256 requestId, uint8 memberIdx) view returns (bool)',
@@ -73,6 +84,7 @@ export const VAULT_ABI = [
   'event Vetoed(uint256 indexed requestId, uint8 indexed memberIdx)',
   'event ResealCommitted(uint256 indexed requestId, uint8 indexed memberIdx, bytes32 envelopeHash)',
   'event Released(uint256 indexed requestId, address indexed requester)',
+  'event CardRegistered(address indexed member, bytes32 indexed kemPubkeyHash, uint256 registeredAt)',
 ] as const;
 
 export const vaultInterface = new Interface(VAULT_ABI);
@@ -169,6 +181,53 @@ export async function fetchApproveMessage(rpcUrl: string, vaultAddress: string, 
   return new Uint8Array(Buffer.from(String(await c.approveMessage(requestId)).slice(2), 'hex'));
 }
 
+/** B4: the PREFIXED bytes the vault verifies (what must be signed). */
+export async function fetchApproveSignedMessage(rpcUrl: string, vaultAddress: string, requestId: number): Promise<Uint8Array> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return new Uint8Array(Buffer.from(String(await c.approveSignedMessage(requestId)).slice(2), 'hex'));
+}
+
+export async function fetchVetoSignedMessage(rpcUrl: string, vaultAddress: string, requestId: number): Promise<Uint8Array> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return new Uint8Array(Buffer.from(String(await c.vetoSignedMessage(requestId)).slice(2), 'hex'));
+}
+
+export async function fetchResealSignedMessage(
+  rpcUrl: string,
+  vaultAddress: string,
+  requestId: number,
+  memberIdx: number,
+  envelopeHash: string,
+): Promise<Uint8Array> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return new Uint8Array(Buffer.from(String(await c.resealSignedMessage(requestId, memberIdx, envelopeHash)).slice(2), 'hex'));
+}
+
+export async function fetchCardMessage(rpcUrl: string, vaultAddress: string, member: string, kemPubkeyHash: string): Promise<Uint8Array> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return new Uint8Array(Buffer.from(String(await c.cardMessage(member, kemPubkeyHash)).slice(2), 'hex'));
+}
+
+export async function fetchCardSignedMessage(
+  rpcUrl: string,
+  vaultAddress: string,
+  member: string,
+  kemPubkeyHash: string,
+): Promise<Uint8Array> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  return new Uint8Array(Buffer.from(String(await c.cardSignedMessage(member, kemPubkeyHash)).slice(2), 'hex'));
+}
+
+export async function getCardOnChain(
+  rpcUrl: string,
+  vaultAddress: string,
+  member: string,
+): Promise<{ kemPubkeyHash: string; registeredAt: number; exists: boolean }> {
+  const c = vaultContract(rpcUrl, vaultAddress);
+  const r = await c.getCard(member);
+  return { kemPubkeyHash: String(r[0]), registeredAt: Number(r[1]), exists: Boolean(r[2]) };
+}
+
 export async function fetchVetoMessage(rpcUrl: string, vaultAddress: string, requestId: number): Promise<Uint8Array> {
   const c = vaultContract(rpcUrl, vaultAddress);
   return new Uint8Array(Buffer.from(String(await c.vetoMessage(requestId)).slice(2), 'hex'));
@@ -212,6 +271,7 @@ export const VAULT_GAS_LIMITS = {
   veto: 1_500_000,
   resealCommit: 1_500_000,
   release: 1_500_000,
+  registerCard: 1_500_000,
 } as const;
 
 /**

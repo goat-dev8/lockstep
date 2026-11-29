@@ -67,6 +67,9 @@ contract LockstepVaultTest is Test {
     }
 
     /// @dev Signs `message` with member i's real ML-DSA-87 key (node).
+    /// B4: the vault verifies the QoreX signArbitrary form, so the test
+    /// signs prefix+message and registers the triple with the prefixed
+    /// bytes — exactly what QoreX would produce for this data.
     function _sign(uint8 i, bytes memory message) internal returns (bytes memory) {
         // vm.ffi auto-decodes the hex stdout into the raw 4627-byte sig.
         string[] memory cmds = new string[](4);
@@ -77,7 +80,21 @@ contract LockstepVaultTest is Test {
         return vm.ffi(cmds);
     }
 
+    function _prefixed(bytes memory message) internal pure returns (bytes memory) {
+        return abi.encodePacked("qorechain-msg-v1|qorechain-diana|", message);
+    }
+
+    /// @dev Signs the PREFIXED bytes (what the vault verifies) and
+    /// registers that triple with the mock.
     function _allow(uint8 signer, bytes memory message) internal returns (bytes memory sig) {
+        bytes memory signed = _prefixed(message);
+        sig = _sign(signer, signed);
+        MockPQC(PQC_VERIFY).allowTriple(_pk(signer), sig, signed);
+    }
+
+    /// @dev Registers a triple for the RAW (unprefixed) message only — the
+    /// vault must NOT accept it, since it verifies prefixed bytes.
+    function _allowRaw(uint8 signer, bytes memory message) internal returns (bytes memory sig) {
         sig = _sign(signer, message);
         MockPQC(PQC_VERIFY).allowTriple(_pk(signer), sig, message);
     }
@@ -102,6 +119,120 @@ contract LockstepVaultTest is Test {
         bytes memory msgB = vault.resealMessage(requestId, memberIdx, envelopeHash);
         bytes memory sig = _allow(memberIdx, msgB);
         vault.resealCommit(requestId, memberIdx, envelopeHash, sig);
+    }
+
+    function _registerCard(uint8 signer, address member, bytes32 kemHash) internal {
+        bytes memory msgB = vault.cardMessage(member, kemHash);
+        bytes memory sig = _allow(signer, msgB);
+        vault.registerCard(member, kemHash, sig);
+    }
+
+    // ---- B4: member cards (registerCard) ----
+
+    function test_RegisterCard_HappyPath() public {
+        bytes32 kemHash = keccak256("kem-pubkey-member-0");
+        _registerCard(0, m0, kemHash);
+        (bytes32 stored, uint256 at, bool exists) = vault.getCard(m0);
+        assertEq(stored, kemHash);
+        assertEq(at, block.number);
+        assertTrue(exists);
+        // Another member has no card.
+        (,, bool exists1) = vault.getCard(m1);
+        assertFalse(exists1);
+    }
+
+    function test_RegisterCard_WrongKeyReverts() public {
+        // Member 0's real signature, submitted as member 1's card.
+        bytes memory msgB = vault.cardMessage(m1, keccak256("kem-1"));
+        bytes memory sig = _allow(0, msgB);
+        vm.expectRevert();
+        vault.registerCard(m1, keccak256("kem-1"), sig);
+    }
+
+    function test_RegisterCard_PopLessKeyReverts() public {
+        MockPQC(PQC_STATUS).setKey(m1, _pk(1), 1, false);
+        bytes memory msgB = vault.cardMessage(m1, keccak256("kem-1"));
+        bytes memory sig = _allow(1, msgB);
+        vm.expectRevert();
+        vault.registerCard(m1, keccak256("kem-1"), sig);
+    }
+
+    function test_RegisterCard_UnregisteredKeyReverts() public {
+        MockPQC(PQC_STATUS).clearKey(m1);
+        bytes memory msgB = vault.cardMessage(m1, keccak256("kem-1"));
+        bytes memory sig = _allow(1, msgB);
+        vm.expectRevert();
+        vault.registerCard(m1, keccak256("kem-1"), sig);
+    }
+
+    function test_RegisterCard_ZeroHashReverts() public {
+        bytes memory msgB = vault.cardMessage(m0, bytes32(0));
+        bytes memory sig = _allow(0, msgB);
+        vm.expectRevert();
+        vault.registerCard(m0, bytes32(0), sig);
+    }
+
+    function test_RegisterCard_ZeroMemberReverts() public {
+        bytes memory msgB = vault.cardMessage(address(0), keccak256("kem"));
+        bytes memory sig = _allow(0, msgB);
+        vm.expectRevert();
+        vault.registerCard(address(0), keccak256("kem"), sig);
+    }
+
+    function test_RegisterCard_UpdateReplaces_Rotation() public {
+        bytes32 first = keccak256("kem-first");
+        bytes32 second = keccak256("kem-rotated");
+        _registerCard(0, m0, first);
+        vm.roll(block.number + 5);
+        _registerCard(0, m0, second);
+        (bytes32 stored, uint256 at, bool exists) = vault.getCard(m0);
+        assertEq(stored, second);
+        assertEq(at, block.number);
+        assertTrue(exists);
+    }
+
+    function test_RegisterCard_RawMessageSignatureReverts() public {
+        // A signature over the RAW card message (the pre-B4 format) must
+        // NOT verify: the vault checks prefix+message.
+        bytes memory msgB = vault.cardMessage(m0, keccak256("kem-0"));
+        bytes memory sig = _allowRaw(0, msgB);
+        vm.expectRevert();
+        vault.registerCard(m0, keccak256("kem-0"), sig);
+    }
+
+    // ---- B4: prefixed verification — old raw signatures no longer verify ----
+
+    function test_Approve_RawMessageSignatureReverts() public {
+        uint256 req = _openRequest();
+        bytes memory msgB = vault.approveMessage(req);
+        bytes memory sig = _allowRaw(0, msgB);
+        vm.expectRevert();
+        vault.approve(req, 0, sig);
+    }
+
+    function test_Veto_RawMessageSignatureReverts() public {
+        uint256 req = _openRequest();
+        _approve(req, 0);
+        _approve(req, 1);
+        bytes memory msgB = vault.vetoMessage(req);
+        bytes memory sig = _allowRaw(2, msgB);
+        vm.expectRevert();
+        vault.veto(req, 2, sig);
+    }
+
+    function test_SignedMessageBuilders_MatchPrefixPlusData() public {
+        uint256 req = _openRequest();
+        assertEq(vault.approveSignedMessage(req), _prefixed(vault.approveMessage(req)));
+        assertEq(vault.vetoSignedMessage(req), _prefixed(vault.vetoMessage(req)));
+        assertEq(
+            vault.resealSignedMessage(req, 0, keccak256("e0")),
+            _prefixed(vault.resealMessage(req, 0, keccak256("e0")))
+        );
+        assertEq(
+            vault.cardSignedMessage(m0, keccak256("kem-0")),
+            _prefixed(vault.cardMessage(m0, keccak256("kem-0")))
+        );
+        assertEq(vault.signedMessage(bytes("abc")), _prefixed(bytes("abc")));
     }
 
     // ---- happy path + veto semantics ----

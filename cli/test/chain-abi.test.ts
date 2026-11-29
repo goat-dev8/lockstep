@@ -30,6 +30,14 @@ const EXPECTED_SELECTORS: Record<string, string> = {
   'approveMessage(uint256)': '0xd0c03592',
   'vetoMessage(uint256)': '0xf5af75c4',
   'resealMessage(uint256,uint8,bytes32)': '0x9aeacb6a',
+  'signedMessage(bytes)': '0x80361971',
+  'approveSignedMessage(uint256)': '0x59e751cc',
+  'vetoSignedMessage(uint256)': '0xdadf6692',
+  'resealSignedMessage(uint256,uint8,bytes32)': '0xb54f752b',
+  'cardMessage(address,bytes32)': '0xff8258e2',
+  'cardSignedMessage(address,bytes32)': '0xa69eec73',
+  'registerCard(address,bytes32,bytes)': '0xe35b1383',
+  'getCard(address)': '0xceafb18d',
   'getSecret(bytes32)': '0x8259436d',
   'getRequest(uint256)': '0xc58343ef',
   'hasApproved(uint256,uint8)': '0xcd264ad5',
@@ -186,5 +194,35 @@ describe('secretId derivation', () => {
     expect(a).toBe(secretIdBytes32('demo-1'));
     expect(a).not.toBe(secretIdBytes32('demo-2'));
     expect(a).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+});
+
+describe('B4: member card (registerCard / getCard / CardRegistered)', () => {
+  it('registerCard encodes with the B4 selector and decodes its args', () => {
+    const member = '0x1111111111111111111111111111111111111111';
+    const kemHash = `0x${'33'.repeat(32)}`;
+    const sig = `0x${'44'.repeat(4627)}`;
+    const data = encodeCall('registerCard', [member, kemHash, sig]);
+    expect(data.slice(0, 10)).toBe('0xe35b1383');
+    const decoded = vaultInterface.decodeFunctionData('registerCard', data);
+    expect(decoded[0].toLowerCase()).toBe(member);
+    expect(decoded[1]).toBe(kemHash);
+    expect(decoded[2]).toBe(sig);
+  });
+
+  it('getCard and CardRegistered match the contract', () => {
+    const fn = vaultInterface.getFunction('getCard')!;
+    expect(fn.inputs.map((i) => i.type)).toEqual(['address']);
+    expect(fn.outputs.map((i) => `${i.name}:${i.type}`)).toEqual([
+      'kemPubkeyHash:bytes32',
+      'registeredAt:uint256',
+      'exists:bool',
+    ]);
+    const evt = vaultInterface.getEvent('CardRegistered')!;
+    expect(evt.inputs.map((i) => `${i.name}:${i.type}`)).toEqual([
+      'member:address',
+      'kemPubkeyHash:bytes32',
+      'registeredAt:uint256',
+    ]);
   });
 });

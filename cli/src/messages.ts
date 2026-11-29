@@ -18,9 +18,25 @@
  * When a vault address is known the CLI fetches the message bytes from the
  * vault's own view functions and cross-checks them against these builders
  * (see chain.ts `fetch*Message`); a mismatch aborts before signing.
+ *
+ * B4 (Part B, 29 Nov 2026): what the vault verifies — and what must be
+ * signed — is the QoreX signArbitrary form: the prefix
+ * "qorechain-msg-v1|qorechain-diana|" + the data below. QoreX applies the
+ * prefix itself when a page hands it the data; the CLI applies it with
+ * `withSignArbitraryPrefix` and cross-checks against the vault's
+ * `*SignedMessage` views. Signing the raw data no longer verifies on a
+ * B4 vault (the deployed vault still verifies raw data until redeploy).
  */
 import { toUtf8Bytes } from 'ethers';
 import { DIANA_CHAIN_ID } from './crypto.js';
+
+/** The prefix QoreX signArbitrary applies (ADR-36-style, chain-bound). */
+export const SIGN_ARBITRARY_PREFIX = 'qorechain-msg-v1|qorechain-diana|';
+
+/** The exact bytes the vault verifies: prefix + data. */
+export function withSignArbitraryPrefix(data: Uint8Array): Uint8Array {
+  return toUtf8Bytes(SIGN_ARBITRARY_PREFIX + Buffer.from(data).toString('utf8'));
+}
 
 /** Strip a 0x prefix and lowercase. Throws on non-hex input. */
 export function bareHex(value: string, expectedChars: number, field: string): string {
@@ -99,6 +115,22 @@ export function resealMessage(args: {
     BigInt(args.requestId).toString(10),
     String(args.memberIdx),
     bareBytes32(args.envelopeHash),
+  ].join('|');
+  return toUtf8Bytes(s);
+}
+
+/**
+ * Member-card message (B4): `lockstep-card-v1|chainId|vault|member|kemPubkeyHash`
+ * — binds a page-made ML-KEM-1024 public key (by its keccak256 hash) to the
+ * member's PQ identity. Signed over the prefixed bytes (see above).
+ */
+export function cardMessage(args: { vault: string; member: string; kemPubkeyHash: string }): Uint8Array {
+  const s = [
+    'lockstep-card-v1',
+    String(DIANA_CHAIN_ID),
+    bareAddress(args.vault),
+    bareAddress(args.member),
+    bareBytes32(args.kemPubkeyHash),
   ].join('|');
   return toUtf8Bytes(s);
 }

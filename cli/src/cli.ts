@@ -60,7 +60,7 @@ import {
   type VaultManifest,
   type VaultRequest,
 } from './state.js';
-import { approveMessage, vetoMessage, resealMessage, messageText, bareBytes32 } from './messages.js';
+import { approveMessage, vetoMessage, resealMessage, cardMessage, withSignArbitraryPrefix, messageText, bareBytes32 } from './messages.js';
 import {
   DIANA_RPC_URL,
   DIANA_API_URL,
@@ -73,15 +73,17 @@ import {
   secretIdBytes32,
   nextRequestIdOnChain,
   getRequestOnChain,
-  fetchApproveMessage,
-  fetchVetoMessage,
-  fetchResealMessage,
+  getCardOnChain,
+  fetchApproveSignedMessage,
+  fetchVetoSignedMessage,
+  fetchResealSignedMessage,
+  fetchCardSignedMessage,
   requestIdFromReceipt,
 } from './chain.js';
 import { signMlDsa, verifyMlDsa } from './crypto.js';
 import { toUtf8Bytes, JsonRpcProvider } from 'ethers';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 
 function usage(): string {
   return `lockstep ${VERSION} — k-of-n break-glass CLI (Diana testnet, chain ${DIANA_CHAIN_ID})
@@ -93,6 +95,8 @@ function usage(): string {
               [--delay-blocks N] [--owner NAME] [--vault 0x...] [--rpc URL] [--verify-onchain]
   requester request --secret-id ID --name NAME --reason TEXT [--expiry-blocks N] [--vault 0x...] [--rpc URL]
   member list [--name NAME]
+  member card --name NAME --vault 0x... [--rpc URL]
+              (register my ML-KEM-1024 recipient card on chain — B4; needs a B4 vault)
   member approve --name NAME --request N [--secret-id ID] [--vault 0x...] [--rpc URL]
   member veto --name NAME --request N [--secret-id ID] [--vault 0x...] [--rpc URL]
   member reseal --name NAME --request N [--secret-id ID] [--vault 0x...] [--rpc URL]
@@ -200,7 +204,7 @@ function resolveVault(vault: VaultManifest, args: Args): string | null {
   return vault.vaultAddress;
 }
 
-/** Fetch the vault's own message bytes and cross-check the local builder. */
+/** Fetch the vault's own SIGNED message bytes (B4: prefix + data) and cross-check the local builder. */
 async function chainCheckedMessage(
   kind: 'approve' | 'veto' | 'reseal',
   rpcUrl: string,
@@ -212,13 +216,14 @@ async function chainCheckedMessage(
 ): Promise<Uint8Array> {
   const fromChain =
     kind === 'approve'
-      ? await fetchApproveMessage(rpcUrl, vaultAddress, requestId)
+      ? await fetchApproveSignedMessage(rpcUrl, vaultAddress, requestId)
       : kind === 'veto'
-        ? await fetchVetoMessage(rpcUrl, vaultAddress, requestId)
-        : await fetchResealMessage(rpcUrl, vaultAddress, requestId, memberIdx!, envelopeHash!);
-  if (Buffer.from(fromChain).toString('hex') !== Buffer.from(local).toString('hex')) {
+        ? await fetchVetoSignedMessage(rpcUrl, vaultAddress, requestId)
+        : await fetchResealSignedMessage(rpcUrl, vaultAddress, requestId, memberIdx!, envelopeHash!);
+  const expected = withSignArbitraryPrefix(local);
+  if (Buffer.from(fromChain).toString('hex') !== Buffer.from(expected).toString('hex')) {
     throw new Error(
-      `${kind} message MISMATCH: vault's ${kind}Message() != local builder.\n  chain: ${Buffer.from(fromChain).toString('utf8')}\n  local: ${Buffer.from(local).toString('utf8')}\nRefusing to sign — the CLI and the contract disagree.`,
+      `${kind} message MISMATCH: vault's ${kind}SignedMessage() != local builder + signArbitrary prefix.\n  chain: ${Buffer.from(fromChain).toString('utf8')}\n  local: ${Buffer.from(expected).toString('utf8')}\nRefusing to sign — the CLI and the contract disagree.`,
     );
   }
   return fromChain;
@@ -447,6 +452,43 @@ function cmdMemberList(args: Args): void {
 }
 
 // ---------------------------------------------------------------------------
+// member card (B4) — register my ML-KEM-1024 recipient card on chain
+// ---------------------------------------------------------------------------
+async function cmdMemberCard(args: Args): Promise<void> {
+  const state = stateDir(args);
+  const name = req(args, 'name');
+  const vaultAddress = req(args, 'vault');
+  const rpcUrl = opt(args, 'rpc', DIANA_RPC_URL);
+  const id = loadIdentity(state, name);
+  // The card stores keccak256 of the 1,568-byte ML-KEM-1024 public key —
+  // the key itself never goes on chain.
+  const kemHash = keccak(id.seal.mlkemPublicKey);
+  const local = cardMessage({ vault: vaultAddress, member: id.evmAddress, kemPubkeyHash: kemHash });
+  const signed = await fetchCardSignedMessage(rpcUrl, vaultAddress, id.evmAddress, kemHash);
+  if (Buffer.from(signed).toString('hex') !== Buffer.from(withSignArbitraryPrefix(local)).toString('hex')) {
+    throw new Error(
+      `card message MISMATCH: vault's cardSignedMessage() != local builder + signArbitrary prefix.\n  chain: ${Buffer.from(signed).toString('utf8')}\n  local: ${Buffer.from(withSignArbitraryPrefix(local)).toString('utf8')}\nRefusing to sign — the CLI and the contract disagree.`,
+    );
+  }
+  const sig = signMlDsa(id.pq.secretKey, signed);
+  if (!verifyMlDsa(id.pq.publicKey, signed, sig)) throw new Error('self-verification of card signature failed');
+  printSignatureAudit('card signed', name, b64(sig), messageText(signed));
+  const { txHash, blockNumber } = await broadcast(rpcUrl, id.evmPrivateKey, vaultAddress, 'registerCard', [
+    id.evmAddress,
+    kemHash,
+    `0x${hex(sig)}`,
+  ]);
+  console.log(`  card registered for ${name} (${id.evmAddress})`);
+  console.log(`  KEM pubkey hash: ${kemHash}`);
+  console.log(`  registerCard tx: ${txHash} block ${blockNumber}`);
+  const onChain = await getCardOnChain(rpcUrl, vaultAddress, id.evmAddress);
+  if (!onChain.exists || onChain.kemPubkeyHash.toLowerCase() !== kemHash.toLowerCase()) {
+    throw new Error('card NOT on chain after broadcast — getCard does not match');
+  }
+  console.log(`  verified on chain: getCard exists, registeredAt block ${onChain.registeredAt}`);
+}
+
+// ---------------------------------------------------------------------------
 // member approve / veto
 // ---------------------------------------------------------------------------
 async function cmdMemberApprove(args: Args): Promise<void> {
@@ -475,7 +517,11 @@ async function cmdMemberApprove(args: Args): Promise<void> {
     const onChain = await getRequestOnChain(rpcUrl, vaultAddress, requestId);
     if (onChain.statusName !== 'PENDING') throw new Error(`on-chain status is ${onChain.statusName}, not PENDING — cannot approve`);
   } else {
-    msg = approveMessage({ vault: '0x0000000000000000000000000000000000000000', secretId: secretId32, requestId, requester: request.requester, expiryBlock: request.expiryBlock });
+    // No vault to cross-check: sign the prefixed form anyway — that is
+    // what a B4 vault verifies (the raw form no longer verifies).
+    msg = withSignArbitraryPrefix(
+      approveMessage({ vault: '0x0000000000000000000000000000000000000000', secretId: secretId32, requestId, requester: request.requester, expiryBlock: request.expiryBlock }),
+    );
   }
   const sig = signMlDsa(id.pq.secretKey, msg);
   if (!verifyMlDsa(id.pq.publicKey, msg, sig)) throw new Error('self-verification of approval signature failed');
@@ -544,7 +590,9 @@ async function cmdMemberVeto(args: Args): Promise<void> {
     const local = vetoMessage({ vault: vaultAddress, secretId: secretId32, requestId, requester: request.requester, expiryBlock: request.expiryBlock });
     msg = await chainCheckedMessage('veto', rpcUrl, vaultAddress, local, requestId);
   } else {
-    msg = vetoMessage({ vault: '0x0000000000000000000000000000000000000000', secretId: secretId32, requestId, requester: request.requester, expiryBlock: request.expiryBlock });
+    msg = withSignArbitraryPrefix(
+      vetoMessage({ vault: '0x0000000000000000000000000000000000000000', secretId: secretId32, requestId, requester: request.requester, expiryBlock: request.expiryBlock }),
+    );
   }
   const sig = signMlDsa(id.pq.secretKey, msg);
   if (!verifyMlDsa(id.pq.publicKey, msg, sig)) throw new Error('self-verification of veto signature failed');
@@ -605,7 +653,9 @@ async function cmdMemberReseal(args: Args): Promise<void> {
     const local = resealMessage({ vault: vaultAddress, secretId: secretId32, requestId, memberIdx: member.index, envelopeHash: envHash });
     rmsg = await chainCheckedMessage('reseal', rpcUrl, vaultAddress, local, requestId, member.index, envHash);
   } else {
-    rmsg = resealMessage({ vault: '0x0000000000000000000000000000000000000000', secretId: secretId32, requestId, memberIdx: member.index, envelopeHash: envHash });
+    rmsg = withSignArbitraryPrefix(
+      resealMessage({ vault: '0x0000000000000000000000000000000000000000', secretId: secretId32, requestId, memberIdx: member.index, envelopeHash: envHash }),
+    );
   }
   const rsig = signMlDsa(id.pq.secretKey, rmsg);
   if (!verifyMlDsa(id.pq.publicKey, rmsg, rsig)) throw new Error('self-verification of reseal signature failed');
@@ -782,6 +832,7 @@ async function main(): Promise<void> {
     if (group === 'owner' && cmd === 'setup') return await cmdOwnerSetup(args);
     if (group === 'requester' && cmd === 'request') return await cmdRequest(args);
     if (group === 'member' && cmd === 'list') return cmdMemberList(args);
+    if (group === 'member' && cmd === 'card') return await cmdMemberCard(args);
     if (group === 'member' && cmd === 'approve') return await cmdMemberApprove(args);
     if (group === 'member' && cmd === 'veto') return await cmdMemberVeto(args);
     if (group === 'member' && cmd === 'reseal') return await cmdMemberReseal(args);

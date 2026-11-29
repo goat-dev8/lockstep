@@ -4,6 +4,8 @@
 // hash is the evidence. Happy-path txs must land with status 1.
 // Signatures are REAL ML-DSA-87: each member signs the exact message bytes
 // read from the vault's own view functions, with its canonical key.
+// B4: the signed bytes are the *SignedMessage views (QoreX signArbitrary
+// prefix + data) — the vault verifies prefixed bytes only.
 // Run: node live-test.mjs   (writes live-test-results.json)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createPublicClient, createWalletClient, http, keccak256, toHex, encodeFunctionData } from 'viem';
@@ -58,17 +60,17 @@ async function read(functionName, args = []) {
   return publicClient.readContract({ address: VAULT, abi: ABI, functionName, args });
 }
 async function approve(role, memberIdx, requestId) {
-  const msg = await read('approveMessage', [requestId]);
+  const msg = await read('approveSignedMessage', [requestId]);
   const sig = mldsa87.sign(pqcKeys[role].secretKey, Buffer.from(msg.slice(2), 'hex'));
   return send(role, 'approve', [requestId, memberIdx, `0x${Buffer.from(sig).toString('hex')}`]);
 }
 async function veto(role, memberIdx, requestId) {
-  const msg = await read('vetoMessage', [requestId]);
+  const msg = await read('vetoSignedMessage', [requestId]);
   const sig = mldsa87.sign(pqcKeys[role].secretKey, Buffer.from(msg.slice(2), 'hex'));
   return send(role, 'veto', [requestId, memberIdx, `0x${Buffer.from(sig).toString('hex')}`]);
 }
 async function reseal(role, memberIdx, requestId, envelopeHash) {
-  const msg = await read('resealMessage', [requestId, memberIdx, envelopeHash]);
+  const msg = await read('resealSignedMessage', [requestId, memberIdx, envelopeHash]);
   const sig = mldsa87.sign(pqcKeys[role].secretKey, Buffer.from(msg.slice(2), 'hex'));
   return send(role, 'resealCommit', [requestId, memberIdx, envelopeHash, `0x${Buffer.from(sig).toString('hex')}`]);
 }
@@ -107,7 +109,7 @@ log('request#0 in DELAY', req[6] === 1, { status: req[6], releaseBlock: req[5].t
 // 4. ATTACK: duplicate approval by m0 -> must revert on chain
 {
   const dup = await (async () => {
-    const msg = await read('approveMessage', [req0]);
+    const msg = await read('approveSignedMessage', [req0]);
     const sig = mldsa87.sign(pqcKeys.member0.secretKey, Buffer.from(msg.slice(2), 'hex'));
     return send('member0', 'approve', [req0, 0, `0x${Buffer.from(sig).toString('hex')}`], true);
   })();
@@ -115,7 +117,7 @@ log('request#0 in DELAY', req[6] === 1, { status: req[6], releaseBlock: req[5].t
 }
 // 5. ATTACK: non-member (deployer) signature as memberIdx 0 -> must revert
 {
-  const msg = await read('approveMessage', [req0]);
+  const msg = await read('approveSignedMessage', [req0]);
   const sig = mldsa87.sign(pqcKeys.deployer.secretKey, Buffer.from(msg.slice(2), 'hex'));
   const atk = await send('deployer', 'approve', [req0, 0, `0x${Buffer.from(sig).toString('hex')}`], true);
   log('ATTACK non-member approval reverts', atk.ok, atk);
@@ -151,7 +153,7 @@ log('ATTACK release before delay reverts', r.ok, r);
 // 8b. ATTACK: reseal with forged sig (m0 signs m2's reseal) -> revert
 {
   const env = keccak256(toHex('env-m2'));
-  const msg = await read('resealMessage', [req2, 2, env]);
+  const msg = await read('resealSignedMessage', [req2, 2, env]);
   const sig = mldsa87.sign(pqcKeys.member0.secretKey, Buffer.from(msg.slice(2), 'hex'));
   const atk = await send('member0', 'resealCommit', [req2, 2, env, `0x${Buffer.from(sig).toString('hex')}`], true);
   log('ATTACK forged reseal reverts', atk.ok, atk);
@@ -159,7 +161,7 @@ log('ATTACK release before delay reverts', r.ok, r);
 // 8c. ATTACK: reseal by non-approver m1 -> revert
 {
   const env = keccak256(toHex('env-m1'));
-  const msg = await read('resealMessage', [req2, 1, env]);
+  const msg = await read('resealSignedMessage', [req2, 1, env]);
   const sig = mldsa87.sign(pqcKeys.member1.secretKey, Buffer.from(msg.slice(2), 'hex'));
   const atk = await send('member1', 'resealCommit', [req2, 1, env, `0x${Buffer.from(sig).toString('hex')}`], true);
   log('ATTACK reseal by non-approver reverts', atk.ok, atk);
@@ -174,7 +176,7 @@ req = await read('getRequest', [req2]);
 log('request#2 RELEASED', req[6] === 2, { status: req[6] });
 // 9. ATTACK: veto after release -> revert
 {
-  const msg = await read('vetoMessage', [req2]);
+  const msg = await read('vetoSignedMessage', [req2]);
   const sig = mldsa87.sign(pqcKeys.member1.secretKey, Buffer.from(msg.slice(2), 'hex'));
   const atk = await send('member1', 'veto', [req2, 1, `0x${Buffer.from(sig).toString('hex')}`], true);
   log('ATTACK veto after release reverts', atk.ok, atk);
@@ -186,7 +188,7 @@ log('request#2 RELEASED', req[6] === 2, { status: req[6] });
   log('request#3 (short expiry)', r.ok, r);
   const req3 = 3n;
   await waitBlock(b3 + 21n);
-  const msg = await read('approveMessage', [req3]);
+  const msg = await read('approveSignedMessage', [req3]);
   const sig = mldsa87.sign(pqcKeys.member0.secretKey, Buffer.from(msg.slice(2), 'hex'));
   const atk = await send('member0', 'approve', [req3, 0, `0x${Buffer.from(sig).toString('hex')}`], true);
   log('ATTACK expired request approval reverts', atk.ok, atk);

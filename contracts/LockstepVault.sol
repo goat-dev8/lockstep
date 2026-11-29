@@ -35,6 +35,21 @@ pragma solidity ^0.8.24;
 ///    the old zero-field heuristic misfired for a request whose secretId
 ///    and requester were both zero. secretId == 0 and requester == 0 are
 ///    now also rejected at creation as defence in depth.
+///  - B4 (Part B, 29 Nov 2026): signatures are verified over the QoreX
+///    signArbitrary prefixed bytes, "qorechain-msg-v1|qorechain-diana|" +
+///    message. QoreX signs ONLY the prefixed bytes, so a vault that
+///    verified the raw message could never accept a QoreX signature.
+///    approveMessage / vetoMessage / resealMessage still return the DATA
+///    (what the page hands to signArbitrary); approveSignedMessage etc.
+///    return the exact bytes pqcVerify checks. Raw-message signatures
+///    (the old CLI format) no longer verify — this is a MESSAGE-FORMAT
+///    CHANGE and needs a redeploy; the deployed vault (7,950 B) still
+///    verifies raw messages until then.
+///  - B4 member cards: registerCard stores a member's ML-KEM-1024 public
+///    key HASH (keccak256 of the 1,568-byte key; the key itself never goes
+///    on chain), bound to the member's PQ identity by its own ML-DSA-87
+///    signature over the prefixed card message, checked with pqcVerify +
+///    PoP. Re-registration replaces the card (KEM rotation).
 /// @dev Precompile addresses are lowercase literals, as required on Diana.
 interface IQorePQC {
     function pqcVerify(bytes calldata pubkey, bytes calldata signature, bytes calldata message)
@@ -89,9 +104,20 @@ contract LockstepVault {
         RequestStatus status;
     }
 
+    /// @notice A member's recipient card (B4): the hash of the member's
+    /// page-generated ML-KEM-1024 public key, bound to the member's PQ
+    /// identity by its own ML-DSA-87 signature. The KEM key itself (1,568
+    /// bytes) never goes on chain — only keccak256 of it.
+    struct MemberCard {
+        bytes32 kemPubkeyHash;
+        uint256 registeredAt; // block.number of the latest registration
+        bool exists;
+    }
+
     uint256 public nextRequestId;
     mapping(bytes32 => Secret) public secrets;
     mapping(uint256 => Request) public requests;
+    mapping(address => MemberCard) public cards;
 
     event SecretCreated(
         bytes32 indexed secretId, address indexed creator, uint8 k, uint8 n, uint16 delayBlocks, bytes32 ciphertextHash
@@ -104,6 +130,7 @@ contract LockstepVault {
     event Vetoed(uint256 indexed requestId, uint8 indexed memberIdx);
     event ResealCommitted(uint256 indexed requestId, uint8 indexed memberIdx, bytes32 envelopeHash);
     event Released(uint256 indexed requestId, address indexed requester);
+    event CardRegistered(address indexed member, bytes32 indexed kemPubkeyHash, uint256 registeredAt);
 
     error InvalidSecretId();
     error InvalidRequester();
@@ -131,6 +158,7 @@ contract LockstepVault {
     error PrecompileFailed();
     error PrecompileBadReturn();
     error SignatureInvalid();
+    error InvalidKemPubkeyHash();
 
     // ---- message builders (single source of truth; the CLI signs these) ----
     // Canonical encoding (B-HIGH-2, fixed):
@@ -138,9 +166,27 @@ contract LockstepVault {
     //   "<secretId 64-char lowercase hex>|<requestId decimal>|"
     //   "<requester 40-char lowercase hex, no 0x>|<expiryBlock decimal>"
     // Reseal: "<prefix>|<chainId>|<vault>|<secretId>|<requestId>|<memberIdx decimal>|<envelopeHash 64-char lowercase hex>"
+    // Card: "lockstep-card-v1|<chainId>|<vault>|<member>|<kemPubkeyHash 64-char lowercase hex>"
     // chainId is the EVM chain id (block.chainid; 9800 on Diana), NOT the
     // Cosmos chain id string. All hex is lowercase. Fields are joined by a
     // single ASCII "|" (0x7c), no trailing separator.
+    //
+    // B4: what pqcVerify checks is the QoreX signArbitrary form —
+    // "qorechain-msg-v1|qorechain-diana|" + the data above. The *Message
+    // builders return the DATA (what a page hands to signArbitrary);
+    // the *SignedMessage builders return the exact bytes the vault
+    // verifies. Signers MUST sign the SignedMessage bytes (or, via QoreX,
+    // hand the data to signArbitrary, which applies the prefix itself).
+
+    /// @notice The exact bytes QoreX signArbitrary signs: the ADR-36-style
+    /// prefix the extension applies, concatenated with the caller's data.
+    function signedMessage(bytes calldata message) public pure returns (bytes memory) {
+        return abi.encodePacked("qorechain-msg-v1|qorechain-diana|", message);
+    }
+
+    function _prefixed(bytes memory message) internal pure returns (bytes memory) {
+        return abi.encodePacked("qorechain-msg-v1|qorechain-diana|", message);
+    }
 
     function approveMessage(uint256 requestId) public view returns (bytes memory) {
         Request storage r = requests[requestId];
@@ -198,6 +244,71 @@ contract LockstepVault {
             "|",
             _hexBytes32(envelopeHash)
         );
+    }
+
+    /// @notice The card data: binds (member, KEM public key hash) to this vault.
+    function cardMessage(address member, bytes32 kemPubkeyHash) public view returns (bytes memory) {
+        return abi.encodePacked(
+            "lockstep-card-v1|",
+            _decimal(block.chainid),
+            "|",
+            _hexAddress(address(this)),
+            "|",
+            _hexAddress(member),
+            "|",
+            _hexBytes32(kemPubkeyHash)
+        );
+    }
+
+    /// @notice The exact bytes pqcVerify checks for each signed action.
+    function approveSignedMessage(uint256 requestId) public view returns (bytes memory) {
+        return _prefixed(approveMessage(requestId));
+    }
+
+    function vetoSignedMessage(uint256 requestId) public view returns (bytes memory) {
+        return _prefixed(vetoMessage(requestId));
+    }
+
+    function resealSignedMessage(uint256 requestId, uint8 memberIdx, bytes32 envelopeHash)
+        public
+        view
+        returns (bytes memory)
+    {
+        return _prefixed(resealMessage(requestId, memberIdx, envelopeHash));
+    }
+
+    function cardSignedMessage(address member, bytes32 kemPubkeyHash) public view returns (bytes memory) {
+        return _prefixed(cardMessage(member, kemPubkeyHash));
+    }
+
+    // ---- member cards (B4) ----
+
+    /// @notice Store (or replace) a member's recipient card. Anyone may
+    /// relay the call, but the signature must be the MEMBER's own ML-DSA-87
+    /// signature over the prefixed card message, with PoP proven — a
+    /// relayer can censor, never forge. QoreX refuses KEM registration
+    /// from sites, so the card is how a page-made KEM key is bound to the
+    /// member's PQ wallet with the wallet's own signature.
+    /// @dev No vault-membership check: a card binds a KEM key to a PQ
+    /// identity; which secrets that identity belongs to is per-secret.
+    function registerCard(address member, bytes32 kemPubkeyHash, bytes calldata sig) external {
+        if (member == address(0)) revert InvalidMembers();
+        if (kemPubkeyHash == bytes32(0)) revert InvalidKemPubkeyHash();
+        _verifyMemberSignature(member, sig, cardMessage(member, kemPubkeyHash));
+        MemberCard storage c = cards[member];
+        c.kemPubkeyHash = kemPubkeyHash;
+        c.registeredAt = block.number;
+        c.exists = true;
+        emit CardRegistered(member, kemPubkeyHash, block.number);
+    }
+
+    function getCard(address member)
+        external
+        view
+        returns (bytes32 kemPubkeyHash, uint256 registeredAt, bool exists)
+    {
+        MemberCard storage c = cards[member];
+        return (c.kemPubkeyHash, c.registeredAt, c.exists);
     }
 
     // ---- secret lifecycle ----
@@ -385,6 +496,10 @@ contract LockstepVault {
     /// @dev Resolves the member's key from the chain (pqcKeyStatus) and
     /// verifies the ML-DSA-87 signature (pqcVerify). Lengths, algorithm and
     /// proof of possession are all enforced before the verify call.
+    /// B4: the verified bytes are the QoreX signArbitrary form —
+    /// "qorechain-msg-v1|qorechain-diana|" + message — because that is
+    /// what QoreX actually signs. A signature over the raw message does
+    /// NOT verify here.
     function _verifyMemberSignature(address member, bytes calldata sig, bytes memory message)
         internal
         view
@@ -403,8 +518,9 @@ contract LockstepVault {
         if (algorithmId != MLDSA87_ALGORITHM_ID) revert WrongAlgorithm(algorithmId);
         if (pubkey.length != MLDSA87_PUBKEY_LEN) revert BadPublicKeyLength(pubkey.length);
         if (!possessionProven) revert PossessionNotProven(member);
+        bytes memory signed = _prefixed(message);
         (ok, ret) = address(PQC_VERIFY).staticcall(
-            abi.encodeWithSignature("pqcVerify(bytes,bytes,bytes)", pubkey, sig, message)
+            abi.encodeWithSignature("pqcVerify(bytes,bytes,bytes)", pubkey, sig, signed)
         );
         if (!ok || ret.length != 32) revert PrecompileBadReturn();
         if (!abi.decode(ret, (bool))) revert SignatureInvalid();
