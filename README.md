@@ -6,8 +6,8 @@ Lockstep is an entry for the QoreChain Developer Fest "Build Before Q-Day" (**En
 Testnet only: `qorechain-diana`, EVM chain id **9800**. No mainnet anywhere in this repo — no
 mainnet claim, no mainnet address, no mainnet transaction.
 
-> **Last verified: 29 Nov 2026, 21:18 EET** — `node scripts/verify-readme.mjs`:
-> **72/72 checks passed** (Diana block 10985847 at run time). Every number below was
+> **Last verified: 29 Nov 2026, 21:44 EET** — `node scripts/verify-readme.mjs`:
+> **72/72 checks passed** (Diana block 10986871 at run time). Every number below was
 > **RECORDED** (from a committed probe file) or **ILLUSTRATION** (a walkthrough, not a
 > measurement). Re-run the check any time with:
 >
@@ -24,6 +24,11 @@ mainnet claim, no mainnet address, no mainnet transaction.
 - **QCAI Stage 1:** **85/100 MEDIUM** (0 Critical, 1 High, 2 Medium, 1 Low, 1 Info) —
   [report](https://dashboard.qorechain.io/audits/QCAIA-1795977205123-51B2FD27) ·
   raw API data `docs/audit/stage-1-2026-11-29.json` · full verdicts in [`docs/AUDIT.md`](docs/AUDIT.md)
+- **QCAI Stage 2:** **82/100 MEDIUM** (0 Critical, 1 High, 2 Medium, 1 Low, 1 Info) —
+  [report](https://dashboard.qorechain.io/audits/QCAIA-1795980237706-F89F8DFB)
+  (profile short ID #8DFB) · same unchanged source, 29 Nov 2026 — **0 real findings**,
+  verdicts in [`docs/AUDIT.md`](docs/AUDIT.md) · authentic dashboard PDF in
+  `docs/audit/stage-2-2026-11-29.pdf`
 
 ![The Lockstep ritual](docs/ritual.svg)
 
@@ -217,7 +222,7 @@ usable. No secret, seed, or private key is recorded in this repo.
 |---|---|---|
 | Foundry contract tests | **37/37 pass** (76.9 s; real ML-DSA-87 signatures via fixtures; mock precompile accepts only triples recorded from a real signature) | `cd contracts && forge test` |
 | CLI tests | **51/51 pass** (390 s; chain-abi 13/13, signatures 12/12, Shamir 6/6, QoreSeal 9/9, CLI end-to-end 8/8, Diana live read-only 3/3) | `cd cli && npm test` |
-| Web tests | **58/58 pass** (59 s; wallet 36/36, keyfile 10/10, browserWallet 10/10, snapshot 2/2) | `cd web && npm test` |
+| Web tests | **65/65 pass** (44 s; wallet 36/36, keyfile 10/10, vaultEvents 7/7, browserWallet 10/10, snapshot 2/2) | `cd web && npm test` |
 | Web build | **Pass** — `tsc -b && vite build`, built in 5m 25s from HEAD `ba9e236` | `cd web && npm run build` |
 
 Earlier figures you may see elsewhere in the repo are stale, not wrong at the time:
@@ -239,7 +244,21 @@ above is the current count, executed in this pass.
   the saved raw API response and the signed-in dashboard session that ran the audit,
   not by scraping the rendered page. Open the link above to see the live report.
 - **Verdict after first-hand code review: 0 genuine findings.** Full write-up:
-  [`docs/AUDIT.md`](docs/AUDIT.md). Stage 2 has not run yet.
+  [`docs/AUDIT.md`](docs/AUDIT.md).
+
+## Proof — QCAI Stage 2 audit — 82/100 MEDIUM
+
+Stage 2 (29 Nov 2026): **82/100, MEDIUM** (0 Critical, 1 High, 2 Medium, 1 Low, 1 Info),
+down from 85 in Stage 1 on the **same unchanged source** — the auditor is LLM-based,
+so scores move between runs; the findings are the same themes, reworded (the
+front-running finding is gone; a new HIGH on secret-creation access control and a
+MEDIUM on veto misuse appear). **0 real findings** — the same verdicts as Stage 1
+(`createSecret` access is by design, the bitmap "overflow" is a false positive, veto
+misuse is by design/documented, the loop is bounded, ERC is not applicable); no code
+change, no redeploy. Full per-finding verdicts: [`docs/AUDIT.md`](docs/AUDIT.md).
+Report: <https://dashboard.qorechain.io/audits/QCAIA-1795980237706-F89F8DFB>
+(profile short ID #8DFB); authentic dashboard-exported PDF:
+`docs/audit/stage-2-2026-11-29.pdf`. Cost: 150 QOR (testnet).
 
 | ID | Severity | Finding | Verdict + evidence (code re-read in this pass) |
 |----|----------|---------|-----------------------------------------------|
@@ -276,13 +295,13 @@ storage consideration, not a chain limit.
 | Contract deployed on Diana | **LIVE** — see "Proof — deployment" above (9,179 bytes, byte-identical) |
 | Live approve / veto / release txs | **LIVE** — 42 receipts re-checked in this pass (23 live-test + 17 CLI live-2 + 2 deploys); tables above |
 | Request 7 released, dummy payload decrypted | **LIVE** — release tx `0x31b9c069…`, block 10953057; payload is the DUMMY sandbox credential |
-| Tests | **LIVE (re-run)** — forge 37/37, CLI 51/51, web 58/58; see table above |
+| Tests | **LIVE (re-run)** — forge 37/37, CLI 51/51, web 65/65; see table above |
 | QCAI Stage 1 85/100 | **LIVE report + pinned raw JSON** — see "Proof — QCAI"; finding verdicts are first-hand code review, not the auditor's word |
 | QoreSeal envelope sizes | **RECORDED** — offline probe measurements, not re-run this pass |
 | Frontend numbers | Every figure on the site is tagged **LIVE / RECORDED / ILLUSTRATION** in the UI; when the chain is unreachable it falls back to a labelled recorded snapshot (`web/src/data/snapshot.json`, captured 29 Nov 2026 21:27 EET, block 10986201) |
 | Native PQ multisig (Option B) | **NOT BUILT — TODO, stated as a limit.** See "Limits" below. No tx, no contract, no claim |
-| Harsh QA, 29 Nov 2026 (VM) | **14 Lockstep defects found** (report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29.md`, outside this repo). Fix numbers are **not** claimed here — they are re-verified in the final verification round before this README is updated |
-| QCAI Stage 2 | **NOT RUN YET** — no score exists to quote |
+| Harsh QA, 29 Nov 2026 (VM) | **14/14 FIXED, LIVE** — all 14 Lockstep defects fixed in the round and live on Vercel (fix commits `646c7f3`, `a16735b`, `9d77f1e`, plus the control-surface/audit-trail work in `d7092a6` / `0df0469`). Suites re-run 29 Nov 2026: forge 37/37, web 65/65 (report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29.md`, outside this repo) |
+| QCAI Stage 2 | **82/100 MEDIUM — DONE** — [report](https://dashboard.qorechain.io/audits/QCAIA-1795980237706-F89F8DFB) (profile short ID #8DFB); 0 real findings; authentic dashboard PDF in `docs/audit/stage-2-2026-11-29.pdf`, verdicts in `docs/AUDIT.md` |
 
 ## Threat model
 
@@ -324,8 +343,9 @@ storage consideration, not a chain limit.
   the prefixed message. Raw-message signatures (the old CLI format) do not verify.
 - **Testnet only.** Diana chain id 9800. Nothing here has been deployed, audited, or
   priced for mainnet, and the demo secret is a dummy.
-- **QCAI Stage 2 not run.** The 85/100 is a Stage 1 automated audit plus first-hand
-  review, not a manual audit and not a guarantee.
+- **QCAI Stage 2 done: 82/100.** The 85/100 was Stage 1; Stage 2 re-ran the same
+  unchanged source at 82/100 (LLM variance), 0 real findings. Both are Stage 1/2
+  automated audits plus first-hand review, not a manual audit and not a guarantee.
 
 ## Screenshots
 

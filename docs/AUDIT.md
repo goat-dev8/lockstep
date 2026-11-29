@@ -37,11 +37,11 @@ Source: `contracts/LockstepVault.sol` (Solidity, no dependencies).
   is an LLM, so scores move between runs; the findings are the same
   themes, reworded (the front-running finding is gone; a new HIGH on
   secret-creation access control and a MEDIUM on veto misuse appear).
-- **Report:** dashboard audit ID `1795980252514` (generated 2026-11-29
-  21:24:12 EET; setting "Ethereum (EVM/Solidity)"). The dashboard does
-  not expose a separate per-report URL for Stage 2 runs — the report is
-  listed on the profile's Audit tab as **#8DFB** and renders inline on
-  the auditor page.
+- **Report:** https://dashboard.qorechain.io/audits/QCAIA-1795980237706-F89F8DFB
+  (public; generated 2026-11-29 21:24:12 EET; setting "Ethereum
+  (EVM/Solidity)"; profile short ID #8DFB). The earlier recorded numeric
+  ID `1795980252514` was wrong — the report's real ID is
+  `QCAIA-1795980237706-F89F8DFB`.
 - **Files:** `docs/audit/stage-2-2026-11-29.pdf` — **the authentic
   dashboard-exported PDF** (uploaded by the user), not a locally
   generated copy.
