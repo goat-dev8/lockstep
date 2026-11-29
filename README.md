@@ -349,14 +349,13 @@ storage consideration, not a chain limit.
 
 ## Screenshots
 
-Captured 29 Nov 2026 ~19:13 EET from a **local preview of the committed build**
-(`npm run build` from HEAD `ba9e236`, served on `127.0.0.1:5399`) — no wallet
-connected, nothing signed, nothing sent. **Why not the live site?** Chromium in this
-machine cannot reach any HTTPS host (every navigation fails with
-`ERR_TUNNEL_CONNECTION_FAILED`, including `example.com`), while the live site itself
-answers HTTP 200. The pages below are therefore the same code the live deploy serves
-(Vercel auto-deploys this repo), photographed locally — labelled as such, not passed
-off as live captures. The final verification round re-captures them from the live URL.
+Captured 29 Nov 2026 ~23:24 EET from the **live site**
+(`https://lockstep-app.vercel.app`) — no wallet connected, nothing signed,
+nothing sent. The Diana block height reads LIVE from evm-testnet on every
+shot (block 10,991,010 on the landing at capture), and the landing's
+vault-events strip reads live `eth_getLogs`. Re-capture:
+`node web/shot-live.mjs` (Chrome-for-Testing over CDP :9226, with live
+gates that fail the run if a read falls back to the snapshot).
 
 | Screenshot | File |
 |---|---|
