@@ -19,6 +19,7 @@ mainnet claim, no mainnet address, no mainnet transaction.
 > this README in the same commit** — a README that disagrees with the chain is a defect.
 
 - **Live site:** <https://lockstep-app.vercel.app/>
+- **Featured image (project page):** [`docs/cover.webp`](docs/cover.webp) — 2048×1152, the cover uploaded to build.qorechain.io.
 - **Repo:** <https://github.com/goat-dev8/lockstep>
 - **Vault:** [`0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4`](https://explore.qore.network/address/0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4?network=testnet)
 - **QCAI Stage 1:** **85/100 MEDIUM** (0 Critical, 1 High, 2 Medium, 1 Low, 1 Info) —
