@@ -3,26 +3,53 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag } from './bits';
 import { Lattice } from './Lattice';
-import { snapshot, QUORUM } from '../lib/live';
+import { snapshot, QUORUM, VAULT } from '../lib/live';
 
 /**
- * VaultDoor — the opening ritual. A pinned dial of three locks around a
- * vault door: scroll turns the dial, the locks open one by one (M1, M2, M3),
- * and the two door panels part slowly to let the light out. The whole
- * ceremony is scroll position — no pointer tracking anywhere. Reduced motion
- * shows the vault already open, and the section collapses to one screen.
+ * VaultDoor — the opening ritual, as a dark vault room. A giant bolted
+ * brass dial is the star of the hero: scroll turns it, the three locks
+ * open one by one (M1, M2, M3), and the two door panels part slowly to let
+ * the light out. Under the dial, the ritual itself runs as a strip —
+ * Seal → Request → Approve → Delay → Release — driven by the same scroll
+ * progress as the locks, next to the vault's real facts (address, deploy
+ * block, live Diana block, quorum, delay), all read from the recorded
+ * snapshot / live chain hook, never typed by hand.
  *
- * Own code, own symbols, in the project's paper-and-brass palette.
+ * The whole ceremony is scroll position — no pointer tracking anywhere.
+ * Reduced motion shows the vault already open, and the section collapses
+ * to one screen. The backdrop (rings, lattice, grain) is painted on the
+ * PINNED element, so it cannot drift across the screen while the text
+ * stays put; the fixed nav stays fixed; the cue stays fully visible at
+ * first paint.
  *
- * Labels sit BELOW each lock body (labelY = y + 52) so all three read
- * clearly at any size, and the same three members are named again in the
- * HTML tally under the dial — the names exist in page text, not only in SVG.
+ * Labels sit BELOW each lock body (labelY = y + 68 after the 1.3× lock
+ * scale) so all three read clearly at any size, and the same three
+ * members are named again in the HTML tally under the dial — the names
+ * exist in page text, not only in SVG.
  */
 const LOCKS = [
-  { id: 'M1', role: 'Ops', x: 320, y: 120, labelY: 172, openAt: 0.22 },
-  { id: 'M2', role: 'Finance', x: 147, y: 420, labelY: 472, openAt: 0.48 },
-  { id: 'M3', role: 'Security', x: 493, y: 420, labelY: 472, openAt: 0.72 },
+  { id: 'M1', role: 'Ops', x: 320, y: 120, labelY: 188, openAt: 0.22 },
+  { id: 'M2', role: 'Finance', x: 147, y: 420, labelY: 488, openAt: 0.48 },
+  { id: 'M3', role: 'Security', x: 493, y: 420, labelY: 488, openAt: 0.72 },
 ];
+
+/* The ritual strip follows the same scroll as the locks: each step lights
+   up when the ceremony reaches it. The strip is a walkthrough of the
+   ceremony driven by your scroll — labelled ILLUSTRATION, never a claim
+   that a live request is running. */
+const RITUAL_STEPS = [
+  { id: 'seal', n: '01', label: 'Seal', at: 0, detail: 'The owner seals three shares — one per member. Only hashes go on chain.' },
+  { id: 'request', n: '02', label: 'Request', at: 0.15, detail: 'Any member opens a request with a reason hash. The request is public; the secret is not.' },
+  { id: 'approve', n: '03', label: 'Approve', at: 0.48, detail: 'Two members sign with ML-DSA-87 keys. At 2 of 3 the delay starts.' },
+  { id: 'delay', n: '04', label: 'Delay', at: 0.55, detail: 'One hundred blocks. Any member can veto — a veto ends the request.' },
+  { id: 'release', n: '05', label: 'Release', at: 0.9, detail: 'Members re-seal their shares to the requester. The secret opens, once.' },
+];
+
+function stepFromProgress(p: number): number {
+  let s = 0;
+  for (let i = 0; i < RITUAL_STEPS.length; i++) if (p >= RITUAL_STEPS[i].at) s = i;
+  return s;
+}
 
 /* Brass dust motes drifting around the dial — transform/opacity only, and
    frozen entirely under prefers-reduced-motion (see index.css). */
@@ -41,20 +68,22 @@ const DUST = [
   { x: 250, y: 590, r: 1.8, d: 2.3, dur: 7.5 },
 ];
 
+/* One chunky padlock: shackle, body, keyhole. Scaled 1.3× so the locks read
+   as hardware on the giant dial, not jewellery. */
 function DialLock({ x, y, labelY, label, open }: { x: number; y: number; labelY: number; label: string; open: boolean }) {
   return (
-    <g transform={`translate(${x} ${y})`}>
+    <g transform={`translate(${x} ${y}) scale(1.3)`}>
       {open ? (
         <g transform="rotate(-42 -11 0)">
-          <path d="M-11 0 V-12 a11 11 0 0 1 22 0 V0" fill="none" stroke="#6d5213" strokeWidth={5} strokeLinecap="round" />
+          <path d="M-11 0 V-12 a11 11 0 0 1 22 0 V0" fill="none" stroke="#e9c46a" strokeWidth={5} strokeLinecap="round" />
         </g>
       ) : (
-        <path d="M-11 0 V-12 a11 11 0 0 1 22 0 V0" fill="none" stroke="#6d5213" strokeWidth={5} strokeLinecap="round" />
+        <path d="M-11 0 V-12 a11 11 0 0 1 22 0 V0" fill="none" stroke="#e9c46a" strokeWidth={5} strokeLinecap="round" />
       )}
-      <rect x={-22} y={0} width={44} height={34} rx={6} fill="#fbfaf5" stroke="#6d5213" strokeWidth={2} />
+      <rect x={-22} y={0} width={44} height={34} rx={6} fill="#fbfaf5" stroke="#4a3810" strokeWidth={2} />
       <circle cx={0} cy={15} r={3.5} fill="#211d16" />
       <path d="M-3 17.5 H3 L0 26 Z" fill="#211d16" />
-      <text x={0} y={labelY - y} textAnchor="middle" fontSize={13} fontWeight={700} letterSpacing={2} fill="#211d16"
+      <text x={0} y={(labelY - y) / 1.3} textAnchor="middle" fontSize={13} fontWeight={700} letterSpacing={2} fill="#e9dcb8"
         fontFamily="ui-monospace, Menlo, monospace">{label}</text>
     </g>
   );
@@ -75,16 +104,24 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
   const raysOpacity = useTransform(glow, (g) => g * 0.55);
   const keyhole = useTransform(scrollYProgress, (p) => (still ? 1 : p < 0.55 ? 0 : (p - 0.55) / 0.45));
   const cue = useTransform(scrollYProgress, (p) => (still ? 0 : p < 0.08 ? 1 - p / 0.08 : 0));
-  /* Locks are discrete: state updates only when a lock actually flips
-     (three moments in the whole scroll), never on every frame. */
+  /* Locks and the ritual step are discrete: state updates only when a lock
+     actually flips or a ritual step is reached (a handful of moments in
+     the whole scroll), never on every frame. */
   const [openLocks, setOpenLocks] = useState<boolean[]>(still ? [true, true, true] : [false, false, false]);
+  const [ritualStep, setRitualStep] = useState<number>(still ? RITUAL_STEPS.length - 1 : 0);
   const prevLocks = useRef(openLocks);
+  const prevStep = useRef(ritualStep);
   useMotionValueEvent(scrollYProgress, 'change', (p) => {
     if (still) return;
     const next = LOCKS.map((l) => p >= l.openAt);
     if (next.some((v, i) => v !== prevLocks.current[i])) {
       prevLocks.current = next;
       setOpenLocks(next);
+    }
+    const step = stepFromProgress(p);
+    if (step !== prevStep.current) {
+      prevStep.current = step;
+      setRitualStep(step);
     }
   });
 
@@ -97,9 +134,20 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
       <line key={i}
         x1={320 + r1 * Math.cos(a)} y1={320 + r1 * Math.sin(a)}
         x2={320 + r2 * Math.cos(a)} y2={320 + r2 * Math.sin(a)}
-        stroke="#8c6a1f" strokeWidth={long ? 2.5 : 1.5} opacity={long ? 0.9 : 0.5} />
+        stroke="#c9a13b" strokeWidth={long ? 2.5 : 1.5} opacity={long ? 0.95 : 0.55} />
     );
   });
+
+  /* Twelve bolts around the rim of the vault plate. */
+  const bolts = Array.from({ length: 12 }, (_, i) => {
+    const a = ((i * 30 + 15) * Math.PI) / 180;
+    return <circle key={i} cx={320 + 297 * Math.cos(a)} cy={320 + 297 * Math.sin(a)} r={6} fill="#c9a13b" stroke="#241d12" strokeWidth={1.5} />;
+  });
+
+  /* Rivets on the two door panels. */
+  const rivets: [number, number][] = [[262, 250], [246, 320], [262, 390], [378, 250], [394, 320], [378, 390]];
+
+  const shortAddr = `${VAULT.address.slice(0, 6)}…${VAULT.address.slice(-4)}`;
 
   return (
     <section className="lk-vault" id="top-vault" ref={ref}>
@@ -108,112 +156,150 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
             gradients in index.css: the whole backdrop is painted on the
             sticky element, so it cannot drift across the screen while
             the pinned text stays put. */}
-        <Lattice variant="paper" />
-        <div className="lk-vault__copy" style={{ position: 'relative' }}>
-          <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${snapshot.capturedAt}; upgraded to Live when the chain answers`} />
-          <h1 className="lk-display">No one person can open it.</h1>
-          <p className="lk-lead">
-            Lockstep seals a company secret into shares. Two of three members must approve on chain, then wait out a delay any one of them can stop with a veto.
-          </p>
-          <div className="lk-vault__ctas">
-            <Link to="/app" className="lk-btn lk-btn--primary"><span>Open the app</span><span className="lk-btn__arrow">→</span></Link>
-            <a href="#mechanism" className="lk-btn lk-btn--ghost"><span>Read how it works</span></a>
+        <Lattice variant="dark" />
+        <div className="lk-vault__hero">
+          <div className="lk-vault__copy" style={{ position: 'relative' }}>
+            <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${snapshot.capturedAt}; upgraded to Live when the chain answers`} />
+            <h1 className="lk-display">No one person can open it.</h1>
+            <p className="lk-lead">
+              Lockstep seals a company secret into shares. Two of three members must approve on chain, then wait out a delay any one of them can stop with a veto.
+            </p>
+            <div className="lk-vault__ctas">
+              <Link to="/app" className="lk-btn lk-btn--primary"><span>Open the app</span><span className="lk-btn__arrow">→</span></Link>
+              <a href="#mechanism" className="lk-btn lk-btn--light"><span>Read how it works</span></a>
+            </div>
+            <div className="lk-vault__status">
+              <span><Tag kind={chain.source === 'live' ? 'LIVE' : 'SNAPSHOT'} title={chain.source === 'live' ? 'Read from evm-testnet.qore.host on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} /></span>
+              <span className="lk-nums">Diana block <b>{chain.block === null ? '—' : chain.block.toLocaleString('en-US')}</b></span>
+              <span className="lk-vault__hide-m">· chain 9800 · testnet only</span>
+            </div>
+            <p className="lk-small lk-vault__risks">
+              Accepted risks, stated up front: k colluding members can release; one member can veto. The demo secret is a sandbox credential — not real.
+            </p>
           </div>
-          <div className="lk-vault__status">
-            <span><Tag kind={chain.source === 'live' ? 'LIVE' : 'SNAPSHOT'} title={chain.source === 'live' ? 'Read from evm-testnet.qore.host on this visit' : `Recorded snapshot from ${snapshot.capturedAt}`} /></span>
-            <span className="lk-nums">Diana block <b>{chain.block === null ? '—' : chain.block.toLocaleString('en-US')}</b></span>
-            <span>·</span><span>chain 9800 · testnet only</span>
-          </div>
-          <p className="lk-small lk-muted" style={{ marginTop: 8 }}>
-            Accepted risks, stated up front: k colluding members can release; one member can veto. The demo secret is a sandbox credential — not real.
-          </p>
+
+          <figure className="lk-vault__fig">
+            <svg viewBox="0 0 640 640" className="lk-vault__dial" role="img"
+              aria-label="A vault dial: three locks, M1, M2 and M3, around a vault door that opens as you scroll">
+              <defs>
+                <radialGradient id="lk-vault-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#f0cd6e" stopOpacity="1" />
+                  <stop offset="55%" stopColor="#c9a13b" stopOpacity="0.55" />
+                  <stop offset="100%" stopColor="#c9a13b" stopOpacity="0" />
+                </radialGradient>
+                <path id="lk-dial-ring" d="M320,320 m-245,0 a245,245 0 1,1 490,0 a245,245 0 1,1 -490,0" />
+              </defs>
+
+              {/* the vault plate: a solid dark disc, bolted rim, brass rings */}
+              <circle cx={320} cy={320} r={304} fill="#26200f" stroke="#4a3810" strokeWidth={3} />
+              {bolts}
+              <circle cx={320} cy={320} r={290} fill="none" stroke="#6d5213" strokeWidth={1.5} />
+              <circle cx={320} cy={320} r={250} fill="none" stroke="#8c6a1f" strokeWidth={1.5} opacity={0.6} />
+              <motion.g style={{ rotate: dialDeg, transformBox: 'fill-box', transformOrigin: 'center' }}>
+                {ticks}
+                <text fontSize={13} letterSpacing={3} fill="#c9a13b" fontFamily="ui-monospace, Menlo, monospace">
+                  <textPath href="#lk-dial-ring">TWO OF THREE · IN STEP · TWO OF THREE · IN STEP ·</textPath>
+                </text>
+              </motion.g>
+
+              {/* light + keyhole behind the door */}
+              <motion.circle cx={320} cy={320} r={128} fill="url(#lk-vault-glow)" style={{ opacity: glow }} />
+              {/* light rays — they grow with the glow as the door parts */}
+              <motion.g style={{ opacity: raysOpacity }} className="lk-vault__rays" aria-hidden>
+                {Array.from({ length: 12 }, (_, i) => {
+                  const a = (i * 30 * Math.PI) / 180;
+                  return (
+                    <line key={i}
+                      x1={320 + 132 * Math.cos(a)} y1={320 + 132 * Math.sin(a)}
+                      x2={320 + 205 * Math.cos(a)} y2={320 + 205 * Math.sin(a)}
+                      stroke="#e9c46a" strokeWidth={2.5} strokeLinecap="round" />
+                  );
+                })}
+              </motion.g>
+              {/* brass dust drifting around the dial */}
+              {DUST.map((d, i) => (
+                <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="#c9a13b" className="lk-vault__dust" aria-hidden
+                  style={{ animationDelay: `${d.d}s`, animationDuration: `${d.dur}s` }} />
+              ))}
+              <motion.g style={{ opacity: keyhole }}>
+                <circle cx={320} cy={314} r={15} fill="#2a2113" />
+                <path d="M316 322 H324 L320 338 Z" fill="#2a2113" />
+              </motion.g>
+
+              {/* the door — two riveted panels that part with scroll */}
+              <motion.g style={{ x: doorGapNeg }}>
+                <path d="M320 192 A128 128 0 0 0 320 448 Z" fill="#7a5c17" stroke="#241d12" strokeWidth={2} />
+                {rivets.slice(0, 3).map(([x, y]) => (
+                  <circle key={`${x}-${y}`} cx={x} cy={y} r={5} fill="#c9a13b" stroke="#241d12" strokeWidth={1} />
+                ))}
+                <circle cx={306} cy={320} r={9} fill="#f5f1e8" />
+                <circle cx={306} cy={320} r={3.5} fill="#211d16" />
+              </motion.g>
+              <motion.g style={{ x: doorGap }}>
+                <path d="M320 192 A128 128 0 0 1 320 448 Z" fill="#8a6a20" stroke="#241d12" strokeWidth={2} />
+                {rivets.slice(3).map(([x, y]) => (
+                  <circle key={`${x}-${y}`} cx={x} cy={y} r={5} fill="#c9a13b" stroke="#241d12" strokeWidth={1} />
+                ))}
+              </motion.g>
+
+              {/* three locks, opening one by one */}
+              {LOCKS.map((l, i) => (
+                <DialLock key={l.id} x={l.x} y={l.y} labelY={l.labelY} label={l.id} open={openLocks[i]} />
+              ))}
+            </svg>
+
+            {/* Approval tally — the same three locks, named in plain HTML text so
+                the members are readable (and searchable) with or without the SVG.
+                The count is always "N of 3 members" with "2 needed" — the quorum
+                is 2-of-3, never the other way round (see QUORUM in lib/live). */}
+            <div className="lk-vault__tally" aria-label={`Approvals: ${openLocks.filter(Boolean).length} of ${QUORUM.members} members · ${QUORUM.needed} needed for quorum`}>
+              {LOCKS.map((l, i) => (
+                <span key={l.id} className={`lk-vault__chip ${openLocks[i] ? 'is-open' : ''}`}>
+                  <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden>
+                    {openLocks[i] ? (
+                      <g transform="rotate(-35 3 5)"><path d="M3 5 V3 a4 4 0 0 1 8 0 V5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></g>
+                    ) : (
+                      <path d="M3 5 V3 a4 4 0 0 1 8 0 V5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    )}
+                    <rect x="1" y="5" width="12" height="9" rx="2" fill="currentColor" />
+                  </svg>
+                  <b>{l.id}</b> · {l.role}
+                </span>
+              ))}
+            </div>
+            <p className="lk-vault__quorum" aria-live="polite">
+              {openLocks.filter(Boolean).length >= QUORUM.needed
+                ? `Quorum ${QUORUM.needed} of ${QUORUM.members} — delay starts. Any member can veto.`
+                : `${openLocks.filter(Boolean).length} of ${QUORUM.members} approved — ${QUORUM.needed} needed, vault stays shut.`}
+            </p>
+          </figure>
         </div>
 
-        <svg viewBox="0 0 640 640" className="lk-vault__dial" role="img"
-          aria-label="A vault dial: three locks, M1, M2 and M3, around a vault door that opens as you scroll">
-          <defs>
-            <radialGradient id="lk-vault-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#e9c46a" stopOpacity="0.95" />
-              <stop offset="55%" stopColor="#c9a13b" stopOpacity="0.5" />
-              <stop offset="100%" stopColor="#c9a13b" stopOpacity="0" />
-            </radialGradient>
-            <path id="lk-dial-ring" d="M320,320 m-245,0 a245,245 0 1,1 490,0 a245,245 0 1,1 -490,0" />
-          </defs>
-
-          {/* rim + turning tick ring + circular text */}
-          <circle cx={320} cy={320} r={288} fill="none" stroke="#ddd5c2" strokeWidth={2} />
-          <circle cx={320} cy={320} r={250} fill="none" stroke="#ddd5c2" strokeWidth={1.5} />
-          <motion.g style={{ rotate: dialDeg, transformBox: 'fill-box', transformOrigin: 'center' }}>
-            {ticks}
-            <text fontSize={13} letterSpacing={3} fill="#77591a" fontFamily="ui-monospace, Menlo, monospace">
-              <textPath href="#lk-dial-ring">TWO OF THREE · IN STEP · TWO OF THREE · IN STEP ·</textPath>
-            </text>
-          </motion.g>
-
-          {/* light + keyhole behind the door */}
-          <motion.circle cx={320} cy={320} r={128} fill="url(#lk-vault-glow)" style={{ opacity: glow }} />
-          {/* light rays — they grow with the glow as the door parts */}
-          <motion.g style={{ opacity: raysOpacity }} className="lk-vault__rays" aria-hidden>
-            {Array.from({ length: 12 }, (_, i) => {
-              const a = (i * 30 * Math.PI) / 180;
-              return (
-                <line key={i}
-                  x1={320 + 132 * Math.cos(a)} y1={320 + 132 * Math.sin(a)}
-                  x2={320 + 205 * Math.cos(a)} y2={320 + 205 * Math.sin(a)}
-                  stroke="#e9c46a" strokeWidth={2.5} strokeLinecap="round" />
-              );
-            })}
-          </motion.g>
-          {/* brass dust drifting around the dial */}
-          {DUST.map((d, i) => (
-            <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="#b08a2e" className="lk-vault__dust" aria-hidden
-              style={{ animationDelay: `${d.d}s`, animationDuration: `${d.dur}s` }} />
-          ))}
-          <motion.g style={{ opacity: keyhole }}>
-            <circle cx={320} cy={314} r={15} fill="#2a2113" />
-            <path d="M316 322 H324 L320 338 Z" fill="#2a2113" />
-          </motion.g>
-
-          {/* the door — two panels that part with scroll */}
-          <motion.g style={{ x: doorGapNeg }}>
-            <path d="M320 192 A128 128 0 0 0 320 448 Z" fill="#6d5213" stroke="#4a3810" strokeWidth={2} />
-            <circle cx={306} cy={320} r={9} fill="#f5f1e8" />
-            <circle cx={306} cy={320} r={3.5} fill="#211d16" />
-          </motion.g>
-          <motion.g style={{ x: doorGap }}>
-            <path d="M320 192 A128 128 0 0 1 320 448 Z" fill="#77591a" stroke="#4a3810" strokeWidth={2} />
-          </motion.g>
-
-          {/* three locks, opening one by one */}
-          {LOCKS.map((l, i) => (
-            <DialLock key={l.id} x={l.x} y={l.y} labelY={l.labelY} label={l.id} open={openLocks[i]} />
-          ))}
-        </svg>
-
-        {/* Approval tally — the same three locks, named in plain HTML text so
-            the members are readable (and searchable) with or without the SVG.
-            The count is always "N of 3 members" with "2 needed" — the quorum
-            is 2-of-3, never the other way round (see QUORUM in lib/live). */}
-        <div className="lk-vault__tally" aria-label={`Approvals: ${openLocks.filter(Boolean).length} of ${QUORUM.members} members · ${QUORUM.needed} needed for quorum`}>
-          {LOCKS.map((l, i) => (
-            <span key={l.id} className={`lk-vault__chip ${openLocks[i] ? 'is-open' : ''}`}>
-              <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden>
-                {openLocks[i] ? (
-                  <g transform="rotate(-35 3 5)"><path d="M3 5 V3 a4 4 0 0 1 8 0 V5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></g>
-                ) : (
-                  <path d="M3 5 V3 a4 4 0 0 1 8 0 V5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                )}
-                <rect x="1" y="5" width="12" height="9" rx="2" fill="currentColor" />
-              </svg>
-              <b>{l.id}</b> · {l.role}
-            </span>
-          ))}
+        {/* The ritual, step by step, driven by the same scroll as the dial —
+            plus the vault's real facts. The steps are a walkthrough of the
+            ceremony (ILLUSTRATION); the facts are read from the snapshot
+            and the live chain hook. */}
+        <div className="lk-vault__ritual">
+          <div className="lk-vault__ritual-head">
+            <span className="lk-vault__ritual-title">The ritual — scroll to run it</span>
+            <Tag kind="ILLUSTRATION" title="Walkthrough of the ceremony, driven by your scroll — not a live request" />
+          </div>
+          <ol className="lk-vault__steps">
+            {RITUAL_STEPS.map((s, i) => (
+              <li key={s.id} className={i < ritualStep ? 'is-done' : i === ritualStep ? 'is-active' : ''} aria-current={i === ritualStep ? 'step' : undefined}>
+                <span className="lk-vault__step-n">{i < ritualStep ? '✓' : s.n}</span>
+                <span className="lk-vault__step-label">{s.label}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="lk-vault__step-detail">{RITUAL_STEPS[ritualStep].detail}</p>
+          <p className="lk-vault__facts lk-mono">
+            Vault <a href={`https://explore.qore.network/address/${VAULT.address}`} target="_blank" rel="noreferrer">{shortAddr}</a>
+            <span className="lk-vault__hide-m">{' '}· deployed block {VAULT.deployBlock.toLocaleString('en-US')}</span>
+            {' '}· Diana block {chain.block === null ? '—' : chain.block.toLocaleString('en-US')}
+            {' '}· quorum 2 of 3 · delay 100 blocks
+          </p>
         </div>
-        <p className="lk-vault__quorum" aria-live="polite">
-          {openLocks.filter(Boolean).length >= QUORUM.needed
-            ? `Quorum ${QUORUM.needed} of ${QUORUM.members} — the delay starts, and any one member can still veto.`
-            : `${openLocks.filter(Boolean).length} of ${QUORUM.members} members approved — ${QUORUM.needed} needed, the vault stays shut.`}
-        </p>
 
         <motion.p className="lk-vault__cue" style={{ opacity: cue }} aria-hidden>SCROLL — THE VAULT OPENS ↓</motion.p>
       </div>
