@@ -160,19 +160,19 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 
 /* Story */
 .lk-story { height: 240vh; position: relative; }
-.lk-story__pin { position: sticky; top: 0; min-height: 100dvh; display: flex; align-items: center; padding: 90px 0; overflow: hidden; }
-.lk-story__grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
-@media (max-width: 900px) { .lk-story__grid { grid-template-columns: 1fr; } }
-.lk-story__track { position: relative; margin-top: 32px; padding-left: 26px; }
+.lk-story__pin { position: sticky; top: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 90px 0; overflow: hidden; }
+.lk-story__stack { max-width: 720px; margin: 0 auto; text-align: center; }
+.lk-story__device { max-width: 680px; margin: 36px auto 0; text-align: left; }
+.lk-story__track { margin-top: 28px; }
 /* Synchronised-step tumbler rail: one tumbler pin per story step. Each pin
    clicks into place (fills brass) only when its step is reached, so the rail
    reads as four locks falling in step — not a generic scroll progress bar. */
-.lk-story__tumblers { position: absolute; left: 0; top: 6px; bottom: 6px; width: 8px; display: flex; flex-direction: column; gap: 6px; }
+.lk-story__tumblers { width: 200px; height: 8px; display: flex; flex-direction: row; gap: 6px; margin: 0 auto 8px; }
 .lk-story__tumbler { flex: 1; border-radius: 999px; background: transparent; border: 1.5px solid var(--lk-brass); opacity: 0.45; transition: background 0.45s var(--lk-ease), opacity 0.45s var(--lk-ease); }
 .lk-story__tumbler.is-set { background: var(--lk-brass); opacity: 1; }
 .lk-story__step { padding: 14px 0; }
 .lk-story__step h3 { font-size: 1.25rem; margin: 2px 0 4px; }
-.lk-story__step p { color: var(--lk-ink-soft); max-width: 46ch; }
+.lk-story__step p { color: var(--lk-ink-soft); max-width: 46ch; margin: 0 auto; }
 .lk-story__n { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--lk-brass-deep); }
 .lk-device {
   background: var(--lk-dark); color: #efe9d8; border-radius: 18px; padding: 22px;
@@ -295,6 +295,29 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-mech__cap h3 { font-size: 1.05rem; margin-bottom: 4px; }
 .lk-mech__cap p { font-size: 0.92rem; color: var(--lk-ink-soft); }
 .lk-mech__readout { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--lk-brass-deep); margin-top: 22px; }
+
+/* Three keys — three tall columns, one key shape per member. */
+.lk-keys { padding: 96px 0; border-top: 1px solid var(--lk-line); }
+.lk-keys__grid { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 48px; }
+.lk-keys__col { padding: 0 32px; border-left: 1px solid var(--lk-line); text-align: center; }
+.lk-keys__col:first-child { border-left: 0; }
+.lk-keys__key { height: 190px; width: auto; }
+.lk-keys__col h3 { font-size: 1.15rem; margin: 20px 0 8px; }
+.lk-keys__col p { color: var(--lk-ink-soft); font-size: 0.95rem; }
+.lk-keys__tag { margin-top: 14px; font-size: 12px; letter-spacing: 1px; color: var(--lk-brass-deep); }
+@media (max-width: 900px) {
+  .lk-keys__grid { grid-template-columns: 1fr; gap: 40px; }
+  .lk-keys__col { border-left: 0; border-top: 1px solid var(--lk-line); padding: 32px 0 0; }
+  .lk-keys__col:first-child { border-top: 0; padding-top: 0; }
+}
+
+/* The delay — one giant block countdown on a dark band. */
+.lk-delay { padding: 110px 0; background: var(--lk-dark); color: var(--lk-paper); }
+.lk-delay h2 { color: var(--lk-paper); }
+.lk-delay__num { font-family: "Iowan Old Style", Georgia, serif; font-weight: 700; font-size: clamp(7rem, 22vw, 15rem); line-height: 0.95; color: #e9dcb8; margin: 28px 0 12px; }
+.lk-delay__ticks { display: flex; flex-wrap: wrap; gap: 4px; max-width: 720px; margin: 36px auto 0; justify-content: center; }
+.lk-delay__ticks i { width: 10px; height: 14px; border-radius: 2px; border: 1.5px solid #8c6a1f; }
+.lk-delay__ticks i.is-filled { background: #c9a13b; border-color: #c9a13b; }
 
 /* Step-beat: three member dots pulsing in step, like a metronome. */
 .lk-footer { border-top: 1px solid var(--lk-line); padding: 48px 0 64px; background: var(--lk-surface); }

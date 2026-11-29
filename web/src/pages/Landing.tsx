@@ -11,6 +11,8 @@ import { SIGNATURE_FIXTURE_SHA256 } from '../data/signatureFixture';
 /* Below-fold sections load on demand, not in the first paint. */
 const Story = lazy(() => import('../components/Story').then((m) => ({ default: m.Story })));
 const Mechanism = lazy(() => import('../components/Mechanism').then((m) => ({ default: m.Mechanism })));
+const Keys = lazy(() => import('../components/Keys').then((m) => ({ default: m.Keys })));
+const Delay = lazy(() => import('../components/Delay').then((m) => ({ default: m.Delay })));
 
 const EXPLORER = 'https://explore.qore.network';
 
@@ -203,18 +205,28 @@ export default function Landing() {
         <Mechanism />
       </Suspense>
 
-      {/* 3 — Pinned scroll story */}
+      {/* 3 — Three keys: one per member, each a different shape */}
+      <Suspense fallback={<div style={{ minHeight: 480 }} aria-hidden />}>
+        <Keys />
+      </Suspense>
+
+      {/* 4 — The delay: a hundred blocks, counted down */}
+      <Suspense fallback={<div style={{ minHeight: 480 }} aria-hidden />}>
+        <Delay />
+      </Suspense>
+
+      {/* 5 — Pinned scroll story, stacked in the centre */}
       <Suspense fallback={<div style={{ minHeight: '100vh' }} aria-hidden />}>
         <Story steps={STORY_STEPS} preview={(step) => <DevicePreview step={step} />} />
       </Suspense>
 
-      {/* 4 — Threat shatter */}
+      {/* 6 — Threat shatter */}
       <Shatter />
 
-      {/* 5 — Dark stage */}
+      {/* 7 — Dark stage */}
       <DarkStage block={chain.block} source={chain.source} />
 
-      {/* 6 — Proof wall */}
+      {/* 8 — Proof wall */}
       <section className="lk-proof" id="proof">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="What can be checked today." />
@@ -245,7 +257,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 7 — Figures ledger: the same five figures as rows, not a strip */}
+      {/* 9 — Figures ledger: the same five figures as rows, not a strip */}
       <section className="lk-ledger" id="figures">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="The figures that bound the vault." />
@@ -273,7 +285,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 8 — Checklist cards + paper receipt */}
+      {/* 10 — Checklist cards + paper receipt */}
       <section className="lk-check" id="verify">
         <div className="lk-wrap">
           <div className="lk-check__head">
@@ -310,7 +322,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 9 — Spec matrix */}
+      {/* 11 — Spec matrix */}
       <section className="lk-spec">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="The bounds, in one table." />
@@ -333,7 +345,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 10 — FAQ */}
+      {/* 12 — FAQ */}
       <section className="lk-faq" id="faq">
         <div className="lk-wrap">
           <Rise as="h2" className="lk-display lk-h2" text="Asked before you ask." />
@@ -350,7 +362,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 11 — Quorum lock + footer */}
+      {/* 13 — Quorum lock + footer */}
       <ExpandingCta />
       </main>
       <footer className="lk-footer">
