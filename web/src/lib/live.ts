@@ -1,8 +1,31 @@
 import { useEffect, useState } from 'react';
 import snapshot from '../data/snapshot.json';
 
-export const RPC_URL = 'https://evm-testnet.qore.host';
+/**
+ * Diana EVM RPC. The page talks to it through the same-origin proxy
+ * (/qore-evm, see vite.config.ts and web/vercel.json) first, so reads also
+ * work where the browser cannot reach the node directly; a network failure
+ * on the proxy falls back to the node URL. Both endpoints are public
+ * read-only JSON-RPC — no key, no account, nothing secret.
+ */
+export const RPC_URL = '/qore-evm';
+export const DIRECT_RPC_URL = 'https://evm-testnet.qore.host';
 export const CHAIN_ID = 9800;
+
+/** POST one JSON-RPC body, trying the proxy first and the node directly on a network failure. */
+export async function postRpc(body: unknown): Promise<Response> {
+  const init: RequestInit = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+  try {
+    const res = await fetch(RPC_URL, init);
+    return res;
+  } catch {
+    return fetch(DIRECT_RPC_URL, init);
+  }
+}
 
 /** The vault's quorum — THE single source of truth, read by the hero, the
     walkthrough, the mechanism and the dashboard. 3 members; 2 must approve.
@@ -38,11 +61,7 @@ export interface ChainState {
 }
 
 async function rpcBlockNumber(): Promise<number> {
-  const res = await fetch(RPC_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
-  });
+  const res = await postRpc({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] });
   if (!res.ok) throw new Error(`RPC ${res.status}`);
   const json = await res.json();
   return parseInt(json.result, 16);

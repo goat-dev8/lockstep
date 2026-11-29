@@ -1,0 +1,43 @@
+/**
+ * Smoke tests for the read-only QoreX wallet delivery on /app.
+ *
+ * No wallet is installed in the test browser, so the honest expectations
+ * are the no-wallet paths: the Connect button is visible, clicking it
+ * reports that no wallet was detected, the live vault panel (read from
+ * Diana with eth_call through the same-origin proxy, no wallet needed)
+ * renders, and the page states its read-only rule. This test never claims
+ * a live QoreX connection — that path needs the real extension and is not
+ * covered here (see the delivery report).
+ *
+ * There is deliberately no signing test here: this page never asks for a
+ * signature. An approval counts only as an ML-DSA-87 signature checked by
+ * pqcVerify on chain, signed in the CLI / QoreX.
+ */
+import { expect, test } from '@playwright/test';
+
+test('wallet connect button is present and reports no wallet when none is installed', async ({ page }) => {
+  await page.goto('/app');
+  const connect = page.getByRole('button', { name: /Connect (QoreX|wallet)/ });
+  await expect(connect).toBeVisible();
+  await connect.click();
+  await expect(page.getByRole('alert')).toContainText('No wallet detected on this page');
+});
+
+test('page states its read-only rule and shows the one-minute judge path', async ({ page }) => {
+  await page.goto('/app');
+  await expect(page.getByText('Read-only — approvals are signed with your ML-DSA-87 key in the CLI / QoreX')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check it in one minute' })).toBeVisible();
+  await expect(page.getByText('1 · Connect QoreX', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 · See the live vault state', { exact: true })).toBeVisible();
+  await expect(page.getByText('3 · Check my membership', { exact: true })).toBeVisible();
+});
+
+test('live vault panel renders live requests and the membership panel asks to connect', async ({ page }) => {
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { name: 'Live vault state' })).toBeVisible();
+  // Live read from Diana: requests on chain at delivery time. If the vault
+  // gains requests this number grows — assert only that a count rendered.
+  await expect(page.getByText(/request(s)? on chain/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'My membership' })).toBeVisible();
+  await expect(page.getByText('Connect QoreX above to see your membership and pending requests.')).toBeVisible();
+});

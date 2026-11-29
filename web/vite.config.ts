@@ -22,6 +22,15 @@ export default defineConfig({
         rewrite: (p) => p.replace(/^\/qore-rest/, ''),
         ...(proxyAgent ? { agent: proxyAgent } : {}),
       },
+      // Same-origin proxy for the Diana EVM node, so eth_call reads work in
+      // browsers that cannot reach evm-testnet.qore.host directly (and in
+      // sandboxed test browsers). Production mirrors it in web/vercel.json.
+      '/qore-evm': {
+        target: 'https://evm-testnet.qore.host',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/qore-evm/, '') || '/',
+        ...(proxyAgent ? { agent: proxyAgent } : {}),
+      },
     },
   },
 });
