@@ -1,6 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "headers": [
+    {
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ],
+      "source": "/snapshot.json"
+    }
+  ],
   "rewrites": [
     {
       "destination": "https://api-testnet.qore.host/:path*",
@@ -14,9 +25,6 @@
       "destination": "https://evm-testnet.qore.host/:path*",
       "source": "/qore-evm/:path*"
     },
-    {
-      "destination": "/index.html",
-      "source": "/(.*)"
-    }
+    { "destination": "/index.html", "source": "/(.*)" }
   ]
 }
