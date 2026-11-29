@@ -1,12 +1,14 @@
-// B4 live check (29 Nov 2026): proves, against the DEPLOYED vault, that
-// (a) approveMessage() still returns the canonical data bytes, and
-// (b) getCard() reverts — registerCard does NOT exist on chain yet, so the
-// B4 contract change needs a redeploy before any card/approve flow can use
-// the new code. Run: node b4-live-check.mjs (no secrets, read-only).
+// B4 live check (29 Nov 2026, updated after the redeploy): proves, against
+// the DEPLOYED vault, that
+// (a) approveMessage() returns the canonical data bytes, and
+// (b) getCard() EXISTS and returns the member KEM card registered on chain
+//     (registerCard landed in the redeploy — the pre-redeploy version of
+//     this script asserted the opposite, that getCard reverts).
+// Run: node b4-live-check.mjs (no secrets, read-only).
 import { createPublicClient, http, parseAbi } from 'viem';
 
 const c = createPublicClient({ transport: http('https://evm-testnet.qore.host') });
-const VAULT = '0x207b05a55f740b238c649a9aa799b792536d046a';
+const VAULT = '0x51aa71dea80f6cc75209a4926f8ec8dd029a2ee4';
 const abi = parseAbi([
   'function nextRequestId() view returns (uint256)',
   'function approveMessage(uint256) view returns (bytes)',
@@ -20,15 +22,17 @@ if (next > 0n) {
   const m = await c.readContract({ address: VAULT, abi, functionName: 'approveMessage', args: [0n] });
   console.log('live approveMessage(0):', Buffer.from(m.slice(2), 'hex').toString('utf8'));
 }
-try {
-  await c.readContract({
-    address: VAULT,
-    abi,
-    functionName: 'getCard',
-    args: ['0x1111111111111111111111111111111111111111'],
-  });
-  console.log('UNEXPECTED: getCard exists on the deployed vault.');
+// member0 (alice) registered its KEM card via the CLI on the redeployed
+// vault (registerCard tx 0x89aea188293d9db93e08518db5252bd5401880fa7bb0475cbb6cdc414d88a8fa, block 10953024).
+const card = await c.readContract({
+  address: VAULT,
+  abi,
+  functionName: 'getCard',
+  args: ['0x33B977CA5cAb003Fada974Ef2fa2bB8aa0702dE2'],
+});
+console.log('getCard(member0):', card);
+if (!card[2]) {
+  console.log('FAIL: getCard does not exist for member0 — registerCard did not land on the deployed vault.');
   process.exit(1);
-} catch {
-  console.log('getCard on deployed vault reverts (expected — redeploy needed for B4).');
 }
+console.log('OK: getCard exists on the deployed vault (B4 live).');

@@ -31,6 +31,15 @@ export default defineConfig({
         rewrite: (p) => p.replace(/^\/qore-evm/, '') || '/',
         ...(proxyAgent ? { agent: proxyAgent } : {}),
       },
+      // Same-origin proxy for the Diana Cosmos RPC (Tendermint), for the
+      // same reason: the page's Pattern C registration broadcasts Cosmos
+      // txs through StargateClient, and rpc-testnet sends no CORS headers.
+      '/qore-rpc': {
+        target: 'https://rpc-testnet.qore.host',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/qore-rpc/, '') || '/',
+        ...(proxyAgent ? { agent: proxyAgent } : {}),
+      },
     },
   },
 });

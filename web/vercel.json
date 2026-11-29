@@ -1,1 +1,22 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","framework":"vite","rewrites":[{"destination":"https://api-testnet.qore.host/:path*","source":"/qore-rest/:path*"},{"destination":"https://evm-testnet.qore.host/:path*","source":"/qore-evm/:path*"},{"destination":"/index.html","source":"/(.*)"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "rewrites": [
+    {
+      "destination": "https://api-testnet.qore.host/:path*",
+      "source": "/qore-rest/:path*"
+    },
+    {
+      "destination": "https://rpc-testnet.qore.host/:path*",
+      "source": "/qore-rpc/:path*"
+    },
+    {
+      "destination": "https://evm-testnet.qore.host/:path*",
+      "source": "/qore-evm/:path*"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/(.*)"
+    }
+  ]
+}

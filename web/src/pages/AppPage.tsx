@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag } from '../components/bits';
 import { Nav } from '../components/Nav';
+import { B4Panels } from '../components/B4Panels';
 import { fetchPqcParams, snapshot, useChainHeight, QUORUM, VAULT } from '../lib/live';
 import {
   DIANA_CHAIN_ID,
@@ -277,7 +278,7 @@ export default function AppPage() {
           </div>
 
           <div className="lk-notice" role="status">
-            <b>Sandbox — not real.</b> The demo secret below is a sandbox credential created for this demo, not a real production credential. LockstepVault is deployed at <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">0x207b05a5…</a> (block {VAULT.deployBlock.toLocaleString('en-US')}, verified by eth_getCode) — and live requests now exist on it: see <b>Live vault state</b> below, read from the contract with eth_call (<Tag kind="LIVE" title="nextRequestId, getRequest and getSecret, read from evm-testnet.qore.host on this visit" />). The staged walkthrough further down stays <Tag kind="ILLUSTRATION" title="Walkthrough data. It is not the live secret: its delay is 100 blocks while the live secret's delay is 10." /> — only the chain height, the live vault panel and the membership panel are chain data.
+            <b>Sandbox — not real.</b> The demo secret below is a sandbox credential created for this demo, not a real production credential. LockstepVault is deployed at <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address.slice(0, 10)}…</a> (block {VAULT.deployBlock.toLocaleString('en-US')}, verified by eth_getCode) — and live requests now exist on it: see <b>Live vault state</b> below, read from the contract with eth_call (<Tag kind="LIVE" title="nextRequestId, getRequest and getSecret, read from evm-testnet.qore.host on this visit" />). The staged walkthrough further down stays <Tag kind="ILLUSTRATION" title="Walkthrough data. It is not the live secret: its delay is 100 blocks while the live secret's delay is 10." /> — only the chain height, the live vault panel and the membership panel are chain data.
           </div>
 
           {/* Judge fast path — one minute, read-only */}
@@ -530,6 +531,9 @@ export default function AppPage() {
             ))}
           </section>
 
+          {/* B4: member card + key file + no-QoreX member (Pattern A / C) */}
+          <B4Panels address={address} membership={membership} nativeLane={nativeLane} />
+
           {/* Demo secret */}
           <section className="lk-panel" aria-label="Demo secret status">
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
@@ -618,7 +622,7 @@ export default function AppPage() {
           <section className="lk-panel" aria-label="Registry status">
             <h2>Multisig registry</h2>
             <p className="lk-small lk-muted" style={{ marginTop: 6 }}>
-              LockstepVault is deployed at <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address}</a> (deploy tx <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a>, block {VAULT.deployBlock.toLocaleString('en-US')}). Live requests and the member set are read from the vault itself in the <b>Live vault state</b> panel above — the registry endpoint is <span className="lk-mono">GET /qorechain/pqc/v1/multisig/{"{address}"}</span> on api-testnet.qore.host. Note: the deployed bytecode (7,950 bytes) is from an earlier source commit; the current source builds to 7,973 bytes and needs a redeploy before this address can be presented as the current code.
+              LockstepVault is deployed at <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address}</a> (deploy tx <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a>, block {VAULT.deployBlock.toLocaleString('en-US')}). Live requests and the member set are read from the vault itself in the <b>Live vault state</b> panel above — the registry endpoint is <span className="lk-mono">GET /qorechain/pqc/v1/multisig/{"{address}"}</span> on api-testnet.qore.host. The deployed bytecode (9,179 bytes) matches the current source (commit 93c9c7b) byte-for-byte, verified by eth_getCode against a fresh Foundry build; live requests exist on it — see the Live vault state panel above.
             </p>
             <p className="lk-small" style={{ marginTop: 12 }}>
               <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Open the Diana explorer ↗</a>

@@ -19,6 +19,11 @@ import {
   pickQorexDetail,
   readPqcKeyStatus,
   fetchVaultState,
+  fetchMyCard,
+  fetchApproveMessageData,
+  buildCardData,
+  requestSignArbitrary,
+  SIGN_ARBITRARY_PREFIX,
   shortAddress,
   walletErrorMessage,
   type ProviderDetail,
@@ -204,5 +209,68 @@ describe('helpers', () => {
     expect(walletErrorMessage({ code: 4100 })).toContain('4100');
     expect(walletErrorMessage({ code: 4902 })).toContain('4902');
     expect(walletErrorMessage(new Error('boom'))).toContain('boom');
+  });
+});
+
+describe('B4: Pattern A gate + card data', () => {
+  it('the signArbitrary prefix is exactly what the vault verifies', () => {
+    expect(SIGN_ARBITRARY_PREFIX).toBe('qorechain-msg-v1|qorechain-diana|');
+  });
+
+  it('buildCardData matches the contract cardMessage format', () => {
+    expect(
+      buildCardData(
+        '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        `0x${'33'.repeat(32)}`,
+      ),
+    ).toBe(
+      'lockstep-card-v1|9800|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|' +
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|' +
+        '33'.repeat(32),
+    );
+  });
+
+  it('requestSignArbitrary without QoreX reports unavailable (no crash, no claim)', async () => {
+    const res = await requestSignArbitrary('0x1111111111111111111111111111111111111111', new TextEncoder().encode('x'));
+    expect(res.status).toBe('unavailable');
+    if (res.status === 'unavailable') expect(res.message).toContain('not installed');
+  });
+
+  it('fetchMyCard decodes getCard (exists + hash + block)', async () => {
+    const iface = new Interface([
+      'function getCard(address member) view returns (bytes32 kemPubkeyHash, uint256 registeredAt, bool exists)',
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          jsonrpc: '2.0',
+          id: 1,
+          result: iface.encodeFunctionResult('getCard', [`0x${'33'.repeat(32)}`, 10950000n, true]),
+        }),
+      })),
+    );
+    const card = await fetchMyCard('0x1111111111111111111111111111111111111111');
+    expect(card).toMatchObject({ kemPubkeyHash: `0x${'33'.repeat(32)}`, registeredAt: 10950000, exists: true, source: 'live' });
+  });
+
+  it('fetchApproveMessageData decodes approveMessage bytes', async () => {
+    const iface = new Interface(['function approveMessage(uint256 requestId) view returns (bytes)']);
+    const data = 'lockstep-approve-v1|9800|207b05a55f740b238c649a9aa799b792536d046a|27b594bbfe1553f428c35faf30e2526507571c82d9054d5c2eba170e0001a43a|0|33b977ca5cab003fada974ef2fa2bb8aa0702de2|10947413';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          jsonrpc: '2.0',
+          id: 1,
+          result: iface.encodeFunctionResult('approveMessage', [`0x${Buffer.from(data).toString('hex')}`]),
+        }),
+      })),
+    );
+    const out = await fetchApproveMessageData(0);
+    expect(Buffer.from(out.slice(2), 'hex').toString('utf8')).toBe(data);
   });
 });

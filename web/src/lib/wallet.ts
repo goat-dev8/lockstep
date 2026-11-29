@@ -45,10 +45,81 @@ export const QOREX_RDNS = OFFICIAL_QOREX_RDNS;
 export const QOREX_CHROME_DOWNLOAD_URL = QOREX_DOWNLOAD_URLS.chrome;
 export const DIANA_CHAIN_ID = CHAIN_ID; // 9800
 export const DIANA_CHAIN_ID_HEX = '0x2648';
+export const DIANA_CHAIN_ID_STR = 'qorechain-diana';
 export const PQC_KEY_STATUS_ADDRESS = '0x0000000000000000000000000000000000000a02';
 export const MLDSA87_ALGORITHM_ID = 1;
 export const MLDSA87_PUBKEY_LEN = 2592;
 export const MLDSA87_SIG_LEN = 4627;
+
+/* ------------------------------------------------------------------ */
+/* Pattern A gate — signArbitrary (B4, PROBE-GATED)                    */
+/*                                                                     */
+/* The docs say signArbitrary exists from extension 0.4.0, but the    */
+/* installed @qorechain/qorex-types 0.1.0 says it is "present but      */
+/* refused in current builds: rejects with 'QoreX: signArbitrary not  */
+/* yet supported'". Nothing in this file claims a QoreX card or       */
+/* approval works until the live probe A passes (probes/day1-probe.html */
+/* + ProbeVerifier 0xd54575191095b863459119E7b853Dad50E569241). Every    */
+/* Pattern A action below is built defensively: a refusal is a human  */
+/* message, the rest of the dashboard keeps working, and no classical */
+/* signature is ever presented as an approval.                        */
+/* ------------------------------------------------------------------ */
+
+export const SIGN_ARBITRARY_GATE = 'PROBE-GATED' as const;
+export const SIGN_ARBITRARY_PREFIX = 'qorechain-msg-v1|qorechain-diana|';
+export const SIGN_ARBITRARY_NOT_SUPPORTED_MESSAGE =
+  'QoreX refused to sign: this QoreX build does not support signArbitrary yet (“QoreX: signArbitrary not yet supported”). Nothing was signed and nothing changed. Cards and approvals through QoreX stay PROBE-GATED until the live probe passes — use the CLI with the member’s ML-DSA-87 key instead.';
+
+export type SignArbitraryResult =
+  | { status: 'signed'; signatureHex: string; supported: boolean }
+  | { status: 'refused'; message: string; supported: boolean }
+  | { status: 'unavailable'; message: string; supported: boolean };
+
+/**
+ * Ask QoreX to sign `data` with the member's ML-DSA-87 key (Pattern A).
+ * QoreX applies the "qorechain-msg-v1|qorechain-diana|" prefix itself;
+ * the contract verifies prefix+data. A refusal is returned as data, never
+ * thrown — the caller shows the human message and the page keeps working.
+ */
+export async function requestSignArbitrary(signer: string, data: Uint8Array): Promise<SignArbitraryResult> {
+  const native = getQorexNative();
+  if (!native) {
+    return { status: 'unavailable', message: 'QoreX is not installed on this page — install it to sign with your PQ wallet.', supported: false };
+  }
+  const supported = hasCapability(native, 'signArbitrary');
+  try {
+    // The installed types declare signArbitrary(): Promise<never> (refused
+    // in current builds). The call is still attempted — the live probe is
+    // exactly this call — and any rejection is mapped to a human message.
+    const sig = (await (native as unknown as {
+      signArbitrary: (chainId: string, signer: string, data: Uint8Array) => Promise<unknown>;
+    }).signArbitrary(DIANA_CHAIN_ID_STR, signer, data)) as string;
+    if (typeof sig !== 'string' || !sig.startsWith('0x')) {
+      return { status: 'refused', message: 'QoreX returned an unexpected signature shape. Nothing was recorded.', supported };
+    }
+    return { status: 'signed', signatureHex: sig, supported };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/not yet supported/i.test(message)) return { status: 'refused', message: SIGN_ARBITRARY_NOT_SUPPORTED_MESSAGE, supported };
+    if (/KEY_NOT_REGISTERED/i.test(message)) {
+      return {
+        status: 'refused',
+        message: 'QoreX refused: this account has no registered ML-DSA-87 key yet (KEY_NOT_REGISTERED). Register the key in QoreX first — the account must have sent at least one QoreX transaction.',
+        supported,
+      };
+    }
+    if ((err as { code?: number })?.code === 4001 || /rejected|denied|closed/i.test(message)) {
+      return { status: 'refused', message: 'You closed the QoreX prompt without signing. Nothing changed.', supported };
+    }
+    return { status: 'refused', message: `QoreX refused to sign: ${message}`, supported };
+  }
+}
+
+/** The card data a member hands to signArbitrary (contract cardMessage format). */
+export function buildCardData(vault: string, member: string, kemPubkeyHash: string): string {
+  const bare = (h: string) => h.toLowerCase().replace(/^0x/, '');
+  return `lockstep-card-v1|${DIANA_CHAIN_ID}|${bare(vault)}|${bare(member)}|${bare(kemPubkeyHash)}`;
+}
 
 export const REQUEST_STATUS_NAMES = ['PENDING', 'DELAY', 'RELEASED', 'VETOED'] as const;
 
@@ -366,6 +437,11 @@ const VAULT_IFACE = new Interface([
   'function getRequest(uint256 requestId) view returns (bytes32 secretId, address requester, uint256 expiryBlock, uint256 approvalCount, uint256 resealCount, uint256 releaseBlock, uint8 status)',
   'function getSecret(bytes32 secretId) view returns (address[] members, uint8 k, uint16 delayBlocks, bytes32[] shareCommits, bytes32 ciphertextHash)',
   'function hasApproved(uint256 requestId, uint8 memberIdx) view returns (bool)',
+  'function approveMessage(uint256 requestId) view returns (bytes)',
+  'function approveSignedMessage(uint256 requestId) view returns (bytes)',
+  'function cardMessage(address member, bytes32 kemPubkeyHash) view returns (bytes)',
+  'function cardSignedMessage(address member, bytes32 kemPubkeyHash) view returns (bytes)',
+  'function getCard(address member) view returns (bytes32 kemPubkeyHash, uint256 registeredAt, bool exists)',
 ]);
 
 async function ethCall(rpcUrl: string, to: string, data: string): Promise<string> {
@@ -401,6 +477,34 @@ export interface LiveSecret {
   k: number;
   delayBlocks: number;
   ciphertextHash: string;
+}
+
+export interface MemberCard {
+  kemPubkeyHash: string;
+  registeredAt: number;
+  exists: boolean;
+  source: 'live';
+}
+
+/** The exact data bytes QoreX would sign for an approval (vault's approveMessage view). */
+export async function fetchApproveMessageData(requestId: number, rpcUrl: string = RPC_URL): Promise<string> {
+  const raw = await ethCall(rpcUrl, VAULT.address, VAULT_IFACE.encodeFunctionData('approveMessage', [requestId]));
+  const [bytes] = VAULT_IFACE.decodeFunctionResult('approveMessage', raw) as unknown as [string];
+  return bytes;
+}
+
+/** The exact data bytes QoreX would sign for a member card (vault's cardMessage view). */
+export async function fetchCardMessageData(member: string, kemPubkeyHash: string, rpcUrl: string = RPC_URL): Promise<string> {
+  const raw = await ethCall(rpcUrl, VAULT.address, VAULT_IFACE.encodeFunctionData('cardMessage', [getAddress(member), kemPubkeyHash]));
+  const [bytes] = VAULT_IFACE.decodeFunctionResult('cardMessage', raw) as unknown as [string];
+  return bytes;
+}
+
+/** A member's on-chain card, if the (redeployed B4) vault has one. Reverts on the deployed vault — callers must catch and report "redeploy pending". */
+export async function fetchMyCard(member: string, rpcUrl: string = RPC_URL): Promise<MemberCard> {
+  const raw = await ethCall(rpcUrl, VAULT.address, VAULT_IFACE.encodeFunctionData('getCard', [getAddress(member)]));
+  const [kemPubkeyHash, registeredAtRaw, exists] = VAULT_IFACE.decodeFunctionResult('getCard', raw) as unknown as [string, bigint, boolean];
+  return { kemPubkeyHash, registeredAt: Number(registeredAtRaw), exists, source: 'live' };
 }
 
 export interface VaultState {

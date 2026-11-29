@@ -77,6 +77,7 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-tag--recorded { border-color: var(--lk-brass-soft); background: #f7efdb; color: var(--lk-brass-deep); }
 .lk-tag--illustration { border-color: #e3d9c8; background: transparent; color: var(--lk-muted); }
 .lk-tag--snapshot { border-color: #e3d9c8; background: #f1ece0; color: var(--lk-ink-soft); }
+.lk-tag--probe-gated { border-color: #d9a441; border-style: dashed; background: #fdf6e3; color: #7a5a12; }
 .lk-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lk-green); animation: lk-pulse 2s infinite; }
 @keyframes lk-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 

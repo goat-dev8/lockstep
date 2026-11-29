@@ -15,7 +15,7 @@ export function Count({ to, className, format = (n: number) => Math.round(n).toL
   return <span className={className}>{format(to)}</span>;
 }
 
-export type TagKind = 'LIVE' | 'RECORDED' | 'ILLUSTRATION' | 'SNAPSHOT';
+export type TagKind = 'LIVE' | 'RECORDED' | 'ILLUSTRATION' | 'SNAPSHOT' | 'PROBE-GATED';
 
 export function Tag({ kind, title }: { kind: TagKind; title?: string }) {
   return (
