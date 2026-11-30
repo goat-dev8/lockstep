@@ -350,27 +350,29 @@ storage consideration, not a chain limit.
 
 ## Screenshots
 
-Captured 29 Nov 2026 ~23:24 EET from the **live site**
+Captured 30 Nov 2026 ~03:37 EET from the **live site**
 (`https://lockstep-app.vercel.app`) — no wallet connected, nothing signed,
-nothing sent. The Diana block height reads LIVE from evm-testnet on every
-shot (block 10,991,010 on the landing at capture), and the landing's
-vault-events strip reads live `eth_getLogs`. Re-capture:
-`node web/shot-live.mjs` (Chrome-for-Testing over CDP :9226, with live
-gates that fail the run if a read falls back to the snapshot).
+nothing sent. Each tile is one real 1440×900 viewport, tightly cropped, no
+full-page shots. The Diana block height reads LIVE from evm-testnet on every
+shot (11,001,415 on the landing hero, 11,001,425–11,001,488 across the `/app`
+tiles, advancing between shots), and the vault counts are live chain state:
+15 requests — 5 pending, 4 in delay, 2 released, 4 vetoed — quorum 2 of 3,
+delay 10 blocks. The landing's vault facts are a recorded snapshot from
+29 Nov 2026 (labelled on the page); only the block height updates live there.
+The `/app` tiles show the redesigned dashboard (sidebar shell, live vault
+summary) as it is live now. Re-capture: adapt `web/shot-live.mjs` to
+viewport 1440×900 with `fullPage: false` (Chrome-for-Testing over CDP :9226,
+with live gates that fail the run if a read falls back to the snapshot).
 
-| Screenshot | File |
+| | |
 |---|---|
-| Landing, desktop 1920 | `docs/screenshots/landing-desktop-1920.png` |
-| Landing, mobile 390 | `docs/screenshots/landing-mobile-390.png` |
-| Dashboard (`/app`), desktop 1920 | `docs/screenshots/app-desktop-1920.png` |
-| Dashboard (`/app`), mobile 390 | `docs/screenshots/app-mobile-390.png` |
+| ![Landing hero](docs/screenshots/tile-hero.webp)<br>**Vault live: 2-of-3 quorum dial, Diana block 11,001,415 read live — no one person can open it.** | ![Dashboard overview](docs/screenshots/tile-overview.webp)<br>**Overview: 15 requests on chain, 2 released, 4 vetoed, live block in the header.** |
+| ![Vault status](docs/screenshots/tile-vault.webp)<br>**Vault: live state, quorum 2 of 3, delay 10 blocks — no wallet connected, member panels disconnected.** | ![Actions](docs/screenshots/tile-actions.webp)<br>**Actions: create · request · release — every action a real transaction from your wallet.** |
+| ![Proof](docs/screenshots/tile-proof.webp)<br>**Proof: live vault events, newest first — req-14 approvals and delay start link to their transactions.** | |
 
-What the screenshots show (verified by eye in this pass): dark vault-room hero
-(`#16130e`, brass `#c9a13b`), "No one person can open it", the 2-of-3 dial, a **LIVE**
-Diana block height read on load, the ritual strip, and the `/app` Vault status panel
-with the sandbox warning, live block, and read-only "Check it in one minute" flow.
-No wallet was connected for these captures, so member-specific panels show their
-disconnected state.
+No wallet was connected for these captures, so member-specific panels show
+their disconnected state (the Vault tile shows the "Connect QoreX" panel;
+QoreX was detected in the browser but never connected).
 
 ## Run it
 
