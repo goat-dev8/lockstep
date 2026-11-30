@@ -12,6 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # forge-std is a registered submodule (contracts/lib/forge-std);
+          # a plain checkout leaves it empty and forge cannot resolve
+          # forge-std/Test.sol.
+          submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
       - name: Forge tests
         working-directory: contracts
@@ -30,6 +35,11 @@ jobs:
       - name: Install
         working-directory: cli
         run: npm ci
+      # cli-e2e spawns node dist/cli.js, and dist/ is gitignored —
+      # build first or all 8 e2e tests fail with MODULE_NOT_FOUND.
+      - name: Build
+        working-directory: cli
+        run: npm run build
       - name: Tests
         working-directory: cli
         run: npm test
