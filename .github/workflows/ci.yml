@@ -18,6 +18,20 @@ jobs:
           # forge-std/Test.sol.
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
+      # The forge suite shells out (--ffi) to ../probes/npm/pk.mjs, which
+      # reads probes/npm/fixtures/members.json — a generated file
+      # (gitignored: it embeds test-only secret keys). Regenerate it
+      # deterministically from the tracked generator before testing.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: probes/npm/package-lock.json
+      - name: Generate test fixtures
+        working-directory: probes/npm
+        run: |
+          npm ci
+          node gen-fixtures.mjs
       - name: Forge tests
         working-directory: contracts
         run: forge test
