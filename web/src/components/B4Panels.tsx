@@ -287,12 +287,20 @@ export function B4Panels({
     try {
       // No signature is attempted for an approval this account cannot make
       // (T-2): the vault enforces the same checks on chain, so the page
-      // checks them first — membership, then a registered ML-DSA-87 key
-      // with proof of possession — and refuses in words when they fail.
+      // checks them first — membership, then expiry, then a registered
+      // ML-DSA-87 key with proof of possession — and refuses in words when
+      // they fail.
       const mine = (membership ?? []).find((m) => m.pending.some((p) => p.id === requestId));
       if (!mine || !mine.isMember || mine.memberIndex === null) {
         setSignError(
           `This address is not a member of the secret behind request #${requestId}, so it cannot approve it. No signature was attempted. Connect the wallet of a member, or approve with the member’s ML-DSA-87 key in the CLI.`,
+        );
+        return;
+      }
+      const req = mine.pending.find((p) => p.id === requestId);
+      if (req?.expired) {
+        setSignError(
+          `Request #${requestId} expired at block ${req.expiryBlock.toLocaleString('en-US')} — the vault refuses any approve on it (RequestExpired), so signing would only waste gas on a revert. No signature was attempted.`,
         );
         return;
       }
@@ -580,7 +588,13 @@ export function B4Panels({
             {myPending.map((p) => (
               <p key={p.id} className="lk-small" style={{ marginTop: 6 }}>
                 Request <b className="lk-nums">#{p.id}</b> (you are member {p.memberIndex + 1}){' '}
-                <button type="button" className="lk-btn lk-btn--sm" onClick={() => doApproveWithQorex(p.id)} disabled={signBusy}>
+                {p.expired ? (
+                  <span className="lk-pill lk-pill--veto" title={`Expiry block ${p.expiryBlock.toLocaleString('en-US')} has passed — the vault refuses any approve on this request (RequestExpired).`}>
+                    Expired
+                  </span>
+                ) : null}
+                {p.expired ? <span className="lk-muted"> expired at block <span className="lk-nums">{p.expiryBlock.toLocaleString('en-US')}</span> — approve would revert</span> : null}{' '}
+                <button type="button" className="lk-btn lk-btn--sm" onClick={() => doApproveWithQorex(p.id)} disabled={signBusy || p.expired === true}>
                   <span>Approve with QoreX</span>
                 </button>
               </p>
