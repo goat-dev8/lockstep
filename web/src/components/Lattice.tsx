@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 
 type Variant = 'paper' | 'accent' | 'dark';
 const PALETTES: Record<Variant, { dot: string }> = {
-  paper: { dot: '33,29,22' },
-  accent: { dot: '255,248,230' },
-  dark: { dot: '239,233,216' },
+  paper: { dot: '14,27,38' },
+  accent: { dot: '246,227,224' },
+  dark: { dot: '237,239,241' },
 };
 
 /** Triangular lattice background: scroll drift only. No pointer tracking of

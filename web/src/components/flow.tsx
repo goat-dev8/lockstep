@@ -4,7 +4,7 @@
  * Lockstep's ritual is Seal → Request → Approve → Delay → Release, but the
  * visitor's journey through THIS page is four steps: connect a wallet, read
  * the live vault state, check membership, do something real. Each step is a
- * tumbler on a brass rail: it fills only when its condition is really true
+ * tumbler on a seal rail: it fills only when its condition is really true
  * on this visit — never on a schedule, never from a fixture.
  *
  * The step labels are the exact strings the e2e suite asserts on
@@ -114,7 +114,7 @@ export function FlowStepper({ input }: { input: FlowInput }) {
   const fillPct = (doneCount / steps.length) * 100;
   return (
     <ol className="lk-flow" aria-label="Your journey through this page">
-      {/* The brass rail: a track plus a fill that grows as tumblers set.
+      {/* The seal rail: a track plus a fill that grows as tumblers set.
           Fill is --lk-fill (done / 4); CSS scales it on X (desktop) or Y
           (mobile rail) with transform only, so it stays compositor-cheap. */}
       <div className="lk-flow__rail" aria-hidden>

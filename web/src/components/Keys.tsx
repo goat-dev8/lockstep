@@ -25,7 +25,7 @@ const MEMBERS = [
 function KeySvg({ bow, teeth }: { bow: 'round' | 'square' | 'hex'; teeth: number[] }) {
   return (
     <svg viewBox="0 0 120 220" className="lk-keys__key" aria-hidden>
-      <g fill="none" stroke="#6d5213" strokeWidth={3} strokeLinecap="round">
+      <g fill="none" stroke="#8C1D14" strokeWidth={3} strokeLinecap="round">
         {bow === 'round' && (
           <>
             <circle cx={60} cy={42} r={26} />

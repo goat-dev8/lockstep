@@ -40,15 +40,15 @@ function DevicePreview({ step }: { step: number }) {
   return (
     <div className="lk-device" data-dark>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
-        <span className="lk-mono" style={{ color: '#e9dcb8' }}>{s.title}</span>
+        <span className="lk-mono" style={{ color: '#F6E3E0' }}>{s.title}</span>
         <Tag kind="ILLUSTRATION" title="Walkthrough preview of the demo flow, not chain state" />
       </div>
       <div style={{ marginTop: 18 }}>
         {s.rows.map(([k, v]) => (
-          <div className="lk-device__row" key={k}><span style={{ color: '#b8b09c' }}>{k}</span><span className="lk-nums">{v}</span></div>
+          <div className="lk-device__row" key={k}><span style={{ color: '#A9B6C2' }}>{k}</span><span className="lk-nums">{v}</span></div>
         ))}
         <div className="lk-device__bar"><i style={{ transform: `scaleX(${[0, 0.08, 0.66, 1][step]})` }} /></div>
-        <p className="lk-small lk-muted" style={{ marginTop: 16, color: '#8a8371' }}>
+        <p className="lk-small lk-muted" style={{ marginTop: 16, color: '#7E8D99' }}>
           Step {step + 1} of 4 — the 30-second demo beat. Staged walkthrough, simulated on this page. Live requests 0–9 already exist on the deployed vault (including a veto and a release) — the live table on /app reads them; this preview stays staged.
         </p>
       </div>
@@ -91,16 +91,16 @@ function Shatter() {
         <div className="lk-shatter__grid" style={{ marginTop: 36 }} ref={ref}>
           <div className="lk-shatter__card lk-shatter__card--old" data-dark>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-              <h3 style={{ color: '#f5f1e8', fontSize: '1.2rem' }}>Before — one key</h3>
+              <h3 style={{ color: '#F5F2EA', fontSize: '1.2rem' }}>Before — one key</h3>
               <Tag kind="ILLUSTRATION" title="Illustration of a single-key failure" />
             </div>
-            <p style={{ color: '#b8b09c', marginTop: 8 }}>One person holds the secret. They leave, lose the key, or get compromised — the secret is gone or open.</p>
+            <p style={{ color: '#A9B6C2', marginTop: 8 }}>One person holds the secret. They leave, lose the key, or get compromised — the secret is gone or open.</p>
             <motion.div className="lk-shatter__key" style={{ opacity: fade, marginTop: 20 }} aria-hidden>
               {chunks.map((c, i) => (
                 <motion.span key={i} style={transforms[i]}>{c}</motion.span>
               ))}
             </motion.div>
-            <p className="lk-small" style={{ marginTop: 12, color: '#8a8371' }}>Example value — a made-up hex string, not a real secret.</p>
+            <p className="lk-small" style={{ marginTop: 12, color: '#7E8D99' }}>Example value — a made-up hex string, not a real secret.</p>
           </div>
           <div className="lk-shatter__card lk-shatter__card--new">
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
@@ -157,7 +157,7 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
         <div className="lk-term" role="log" aria-label="Live chain read" style={{ marginTop: 36 }}>
             <div><span className="dim">$ curl -s -X POST https://evm-testnet.qore.host \</span></div>
             <div><span className="dim">  -d '{`{"method":"eth_blockNumber"}`}'</span></div>
-            <div><span className="ok">{block === null ? '{"jsonrpc":"2.0","result":"…"} — reading the chain…' : `{"jsonrpc":"2.0","result":"0x${block.toString(16)}"}`}</span> <span className="brass">{block === null ? '← waiting for the live block height' : `← block ${block.toLocaleString('en-US')}`}</span></div>
+            <div><span className="ok">{block === null ? '{"jsonrpc":"2.0","result":"…"} — reading the chain…' : `{"jsonrpc":"2.0","result":"0x${block.toString(16)}"}`}</span> <span className="seal">{block === null ? '← waiting for the live block height' : `← block ${block.toLocaleString('en-US')}`}</span></div>
             <div><span className="dim"># chain id</span> <span className="ok">0x2648 = 9800 (qorechain-diana)</span></div>
             <div><span className="dim"># GET /qorechain/pqc/v1/params</span></div>
             <div><span className="ok">default_signature_algo_name: "{String(p.default_signature_algo_name)}"</span></div>
@@ -177,16 +177,16 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
             the chain itself. */}
         <div style={{ marginTop: 36 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-            <h3 style={{ color: '#e9dcb8', margin: 0 }}>Latest vault events</h3>
+            <h3 style={{ color: '#F6E3E0', margin: 0 }}>Latest vault events</h3>
             {vaultEvents.status === 'live' && (
               <Tag kind="LIVE" title={`Read with eth_getLogs from ${snapshot.contract.address} on this visit`} />
             )}
           </div>
           {vaultEvents.status === 'loading' && (
-            <p className="lk-small" style={{ color: '#8a8371', marginTop: 12 }}>Reading eth_getLogs from the vault…</p>
+            <p className="lk-small" style={{ color: '#7E8D99', marginTop: 12 }}>Reading eth_getLogs from the vault…</p>
           )}
           {vaultEvents.status === 'error' && (
-            <p className="lk-small" style={{ color: '#8a8371', marginTop: 12 }}>The chain read failed on this visit ({vaultEvents.error}) — the events below could not be loaded. Nothing is shown in their place.</p>
+            <p className="lk-small" style={{ color: '#7E8D99', marginTop: 12 }}>The chain read failed on this visit ({vaultEvents.error}) — the events below could not be loaded. Nothing is shown in their place.</p>
           )}
           {vaultEvents.status === 'live' && (
             <>
@@ -194,15 +194,15 @@ function DarkStage({ block, source }: { block: number | null; source: 'live' | '
                 {[...vaultEvents.events].slice(-5).reverse().map((e) => (
                   <div key={`${e.txHash}-${e.logIndex}`}>
                     <span className="ok">{e.name}</span>{' '}
-                    <span style={{ color: '#e9dcb8' }}>{e.detail}</span>{' '}
+                    <span style={{ color: '#F6E3E0' }}>{e.detail}</span>{' '}
                     <span className="dim">· block {e.block.toLocaleString('en-US')} · </span>
-                    <a href={`${EXPLORER_TX}${e.txHash}`} target="_blank" rel="noreferrer" style={{ color: '#e9dcb8' }}>tx {e.txHash.slice(0, 10)}… ↗</a>
+                    <a href={`${EXPLORER_TX}${e.txHash}`} target="_blank" rel="noreferrer" style={{ color: '#F6E3E0' }}>tx {e.txHash.slice(0, 10)}… ↗</a>
                   </div>
                 ))}
               </div>
-              <p className="lk-small" style={{ color: '#8a8371', marginTop: 12 }}>
+              <p className="lk-small" style={{ color: '#7E8D99', marginTop: 12 }}>
                 {vaultEvents.events.length} events since deploy block {snapshot.contract.deployBlock.toLocaleString('en-US')} — every approval, veto, re-seal and release on the vault.{' '}
-                <a href={`${EXPLORER}/address/${snapshot.contract.address}`} target="_blank" rel="noreferrer" style={{ color: '#e9dcb8' }}>See them all in the explorer ↗</a>
+                <a href={`${EXPLORER}/address/${snapshot.contract.address}`} target="_blank" rel="noreferrer" style={{ color: '#F6E3E0' }}>See them all in the explorer ↗</a>
               </p>
             </>
           )}
@@ -325,7 +325,7 @@ export default function Landing() {
             ))}
           </ol>
           <p className="lk-small" style={{ marginTop: 28 }}>
-            <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Open the Diana explorer ↗</a>
+            <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-seal-deep)' }}>Open the Diana explorer ↗</a>
             <span className="lk-muted"> — every hash the dashboard shows later links here. Counts come from chain events, never typed by hand.</span>
           </p>
         </div>
@@ -391,7 +391,7 @@ export default function Landing() {
             <div><span className="ok">hybrid_signature_mode_name: "required"</span></div>
             <div><span className="dim">$ sha256sum src/data/signatureFixture.ts</span></div>
             <div><span className="ok">{SIGNATURE_FIXTURE_SHA256.slice(0, 32)}…</span></div>
-            <div><span className="brass">4 checks · 2 read live, 1 fixture, 1 recorded · {chain.source === 'live' ? 'chain read live' : 'chain read from snapshot ' + snapshot.capturedAt}</span></div>
+            <div><span className="seal">4 checks · 2 read live, 1 fixture, 1 recorded · {chain.source === 'live' ? 'chain read live' : 'chain read from snapshot ' + snapshot.capturedAt}</span></div>
           </div>
           <p className="lk-small lk-muted" style={{ marginTop: 12 }}>
             Raw values: the chain calls ML-DSA-87 &quot;dilithium5&quot;, and hybrid mode &quot;required&quot; means signatures must be hybrid — classical-only is not accepted.

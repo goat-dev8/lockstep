@@ -315,13 +315,16 @@ export default function AppPage() {
   const pendingScrollRef = useRef<{ kind: 'section' | 'tabs'; id?: string } | null>(null);
   const scrollToSection = useCallback((id: string) => {
     const el = document.getElementById(id);
-    /* Hidden panels have no layout — only scroll when the target is shown. */
-    if (el && el.offsetParent !== null) el.scrollIntoView({ block: 'start' });
+    /* Hidden panels have no layout — only scroll when the target is shown.
+       Instant: /app scrolls natively (no Lenis here), so the jump lands at
+       once instead of gliding. */
+    if (el && el.offsetParent !== null) el.scrollIntoView({ behavior: 'instant', block: 'start' });
   }, []);
   const scrollToContentTop = useCallback(() => {
-    /* Round 4: ONE document scroll — "top" is the top of the document.
-       There is no inner scrolling column any more. */
-    window.scrollTo({ top: 0 });
+    /* Round 5: ONE document scroll, instant — "top" is the top of the
+       document. There is no inner scrolling column any more, and no Lenis
+       to fight the jump, so a tab switch lands at the top at once. */
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
   const applyHash = useCallback((hash: string) => {
     const next = tabForHash(hash);

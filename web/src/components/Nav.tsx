@@ -13,10 +13,10 @@ const LINKS: readonly [string, string][] = [
 export function LockMark({ size = 30 }: { size?: number }) {
   return (
     <svg className="lk-nav__mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <path d="M11 15V10a5 5 0 0 1 10 0v5" fill="none" stroke="#c9a13b" strokeWidth="2.6" strokeLinecap="round" />
-      <rect x="7" y="15" width="18" height="13" rx="3" fill="#c9a13b" />
-      <circle cx="16" cy="20" r="2.2" fill="#16130e" />
-      <path d="M16 21.5v3" stroke="#16130e" strokeWidth="2" strokeLinecap="round" />
+      <path d="M11 15V10a5 5 0 0 1 10 0v5" fill="none" stroke="#EE8A76" strokeWidth="2.6" strokeLinecap="round" />
+      <rect x="7" y="15" width="18" height="13" rx="3" fill="#C8402F" />
+      <circle cx="16" cy="20" r="2.2" fill="#0B1520" />
+      <path d="M16 21.5v3" stroke="#0B1520" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }

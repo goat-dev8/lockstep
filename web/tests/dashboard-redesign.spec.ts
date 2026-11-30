@@ -90,8 +90,8 @@ test('sidebar status card: big number + one-line meta, selected tab is a hairlin
   await expect(page.locator('.lk-shell__fact', { hasText: 'Quorum' })).toContainText('2 of 3');
   await expect(page.locator('.lk-shell__fact', { hasText: 'Delay blocks' })).toContainText('10');
   await expect(page.locator('.lk-shell__fact', { hasText: 'Diana chain' })).toContainText('9800');
-  // The selected tab is NOT a filled block: a brass gradient wash +
-  // a 2px inset hairline on the left edge, with a brass number chip.
+  // The selected tab is NOT a filled block: a seal-red gradient wash +
+  // a 2px inset hairline on the left edge, with a seal number chip.
   const sel = await page.getByRole('tab', { name: 'Overview' }).evaluate((el) => {
     const cs = getComputedStyle(el);
     return { bgImage: cs.backgroundImage, boxShadow: cs.boxShadow, bgColor: cs.backgroundColor };
@@ -131,6 +131,29 @@ test('clicking a sidebar item switches the view and updates the hash', async ({ 
   await expect(page.locator('.lk-actcard')).toHaveCount(3);
   await expect(page.locator('.lk-actcard').first()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Create a secret' })).toBeVisible();
+});
+
+test('tab switch is instant: a scrolled view returns to the top at once', async ({ page }) => {
+  // Round 5: Lenis runs on the landing only — /app scrolls natively, so a
+  // tab switch must land at scrollY 0 immediately, not glide there.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoApp(page, '#vault');
+  await expect(page.locator('#live-vault')).toContainText('requests on chain', { timeout: 60_000 });
+  // Scroll to the bottom of the tall Vault view, then wait for the scroll
+  // position to settle well past the top.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  // The scroll must already be at the top 300 ms after the click: an
+  // instant jump lands in one frame, while a Lenis glide from this far
+  // down is still mid-flight at 300 ms. (A wall-clock bound on the whole
+  // click→top round trip flaked under suite load — the click itself can
+  // take hundreds of ms to dispatch on a busy VM — so the assertion is
+  // on the scroll position at a fixed delay after the click, not on the
+  // round-trip time.)
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByRole('heading', { name: 'The vault is live.' })).toBeVisible();
 });
 
 test('deep links open their view: #proof, #act, and section anchors', async ({ page }) => {
@@ -290,13 +313,28 @@ test('panel text passes WCAG contrast on the dark shell (paper-on-paper regressi
         return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
       };
       const bgOf = (el: Element) => {
+        // Composite translucent backgrounds over their parents: a 14% seal
+        // wash over the dark panel is dark maroon-navy, not solid seal red
+        // (the old version returned the wash's own rgb and ignored alpha,
+        // so it measured the caption against pure seal red).
+        const layers: Array<[number, number, number, number]> = [];
         let n: Element | null = el;
         while (n) {
           const bg = getComputedStyle(n).backgroundColor;
-          if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg;
+          const m = bg?.match(/[\d.]+/g)?.map(Number);
+          if (m && m.length >= 3) layers.push([m[0], m[1], m[2], m.length === 4 ? m[3] : 1]);
           n = n.parentElement;
         }
-        return 'rgb(255, 255, 255)';
+        let r = 255, g = 255, b = 255;
+        // Outermost first: every layer paints OVER the one below it, opaque
+        // or not — never stop at an opaque outer layer, the inner panel
+        // still paints over the page background.
+        for (const [cr, cg, cb, a] of layers.reverse()) {
+          r = cr * a + r * (1 - a);
+          g = cg * a + g * (1 - a);
+          b = cb * a + b * (1 - a);
+        }
+        return `rgb(${r}, ${g}, ${b})`;
       };
       const out: Record<string, number> = {};
       for (const [name, sel] of sels) {
@@ -393,7 +431,7 @@ test('action cards select: aria-pressed, check badge, form opens below the card'
   await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'false');
   await expect(cards.nth(2)).toHaveAttribute('aria-pressed', 'false');
-  // The selected card shows its brass check badge; the others do not.
+  // The selected card shows its seal check badge; the others do not.
   await expect(cards.nth(0).locator('.lk-actcard__check')).toBeVisible();
   await expect(cards.nth(1).locator('.lk-actcard__check')).toBeHidden();
   // The create form is open below the selected card; the request form is hidden.

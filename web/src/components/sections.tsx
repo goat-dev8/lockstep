@@ -63,15 +63,15 @@ export function ExpandingCta() {
             <svg viewBox="0 0 120 120" className="lk-quorum__lock">
               {/* shackle swings open around its left hinge */}
               <g transform={`rotate(${lock.deg} 42 62)`}>
-                <path d="M42 62 V44 a18 18 0 0 1 36 0 V62" fill="none" stroke="#f5f1e8" strokeWidth="9" strokeLinecap="round" />
+                <path d="M42 62 V44 a18 18 0 0 1 36 0 V62" fill="none" stroke="#F5F2EA" strokeWidth="9" strokeLinecap="round" />
               </g>
-              <rect x="28" y="58" width="64" height="48" rx="9" fill="#f5f1e8" />
-              <circle cx="60" cy="78" r="7" fill="#16130e" />
-              <path d="M56 82 L64 82 L60 96 Z" fill="#16130e" />
+              <rect x="28" y="58" width="64" height="48" rx="9" fill="#F5F2EA" />
+              <circle cx="60" cy="78" r="7" fill="#0B1520" />
+              <path d="M56 82 L64 82 L60 96 Z" fill="#0B1520" />
               {/* key slides in and turns 25° — painted after the body so its
                   shaft visibly reaches the keyhole instead of hiding behind it */}
               <g transform={`translate(${lock.kx} 0) rotate(${lock.kr} 96 78)`} opacity={lock.ko}>
-                <g stroke="#f5f1e8" strokeWidth={3} fill="none" strokeLinecap="round">
+                <g stroke="#F5F2EA" strokeWidth={3} fill="none" strokeLinecap="round">
                   <circle cx={96} cy={78} r={7} />
                   <path d="M89 78 H64 M72 78 v6 M80 78 v6" />
                 </g>
@@ -86,7 +86,7 @@ export function ExpandingCta() {
           </div>
           <Rise as="h2" className="lk-display" text="Check the vault before you trust it." />
           <p>Read-only here. No keys, no signing, no secrets typed into a page. The dashboard mixes live chain data with staged walkthrough panels — every panel is tagged LIVE or ILLUSTRATION, so you can tell which is which.</p>
-          <p className="lk-small" style={{ color: '#b8b09c' }}>The lock above is a scroll-driven illustration of the walkthrough — the live vault's requests are read on /app, not here.</p>
+          <p className="lk-small" style={{ color: '#A9B6C2' }}>The lock above is a scroll-driven illustration of the walkthrough — the live vault's requests are read on /app, not here.</p>
           <Link to="/app" className="lk-btn lk-btn--light"><span>Open the app</span><span className="lk-btn__arrow">→</span></Link>
           <p className="lk-final__note">Testnet only. The demo secret is a sandbox credential, never a real one.</p>
         </div>

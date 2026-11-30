@@ -50,7 +50,7 @@ function isAddress(v: string): boolean {
 }
 
 /* The three action cards (round 3): icon + title + one-line caption +
-   mono meta, exactly RELAY's Deploy pattern. Selected = brass border +
+   mono meta, exactly RELAY's Deploy pattern. Selected = seal border +
    check badge (see .lk-actcard in index.css). */
 const ACTION_CARDS: ReadonlyArray<{ id: ActionId; title: string; cap: string; meta: string; icon: ReactNode }> = [
   {
