@@ -4,7 +4,7 @@ import { FactRows, Tag } from '../components/bits';
 import { B4Panels } from '../components/B4Panels';
 import { VaultActions } from '../components/VaultActions';
 import { FlowStepper, type FlowInput } from '../components/flow';
-import { APP_TABS, sectionIdForHash, tabForHash, type AppTabId } from '../components/AppTabs';
+import { APP_TABS, actionForHash, sectionIdForHash, tabForHash, type ActionId, type AppTabId } from '../components/AppTabs';
 import { ProofBand } from '../components/ProofBand';
 import { VaultDial } from '../components/VaultDial';
 import { fetchPqcParams, snapshot, useChainHeight, QUORUM, VAULT } from '../lib/live';
@@ -306,6 +306,9 @@ export default function AppPage() {
      opens the tab holding that section and scrolls to it, and back/forward
      works through the hashchange listener. */
   const [activeTab, setActiveTab] = useState<AppTabId>(() => tabForHash(window.location.hash));
+  /* Which action card is selected on the Actions tab (round 3) — the
+     view-head "Create a secret" button and section deep links select it. */
+  const [action, setAction] = useState<ActionId>('create');
   const activeTabRef = useRef(activeTab);
   const contentRef = useRef<HTMLElement>(null);
   /* Where to scroll once the newly active panel is laid out. */
@@ -323,6 +326,9 @@ export default function AppPage() {
   const applyHash = useCallback((hash: string) => {
     const next = tabForHash(hash);
     const section = sectionIdForHash(hash);
+    /* A section anchor on the Actions tab also selects its card. */
+    const act = actionForHash(hash);
+    if (act) setAction(act);
     if (next !== activeTabRef.current) {
       pendingScrollRef.current = section ? { kind: 'section', id: section } : { kind: 'tabs' };
       activeTabRef.current = next;
@@ -411,9 +417,9 @@ export default function AppPage() {
     proof: { eyebrow: 'Proof', title: 'Every move, on chain.', sub: 'Live events from the vault, newest first — each links to its transaction.' },
   };
 
-  /* Summary-rail counts — the same live vault read as the Vault view,
-     never a second source, so the rail can never disagree with it. */
-  const rail = vaultLive.data ? (() => {
+  /* Summary-card counts — the same live vault read as the Vault view,
+     never a second source, so the card can never disagree with it. */
+  const summary = vaultLive.data ? (() => {
     const pending = vaultLive.data.requests.filter((r) => r.statusName === 'PENDING');
     const expired = pending.filter((r) => isRequestExpired(r.expiryBlock, chain.block));
     return {
@@ -436,6 +442,7 @@ export default function AppPage() {
     }, 80);
   }, [goToTab, scrollToSection]);
   const goToCreateSecret = useCallback(() => {
+    setAction('create');
     if (activeTabRef.current !== 'act') window.location.hash = 'act';
     window.setTimeout(() => {
       scrollToSection('vault-actions');
@@ -546,6 +553,41 @@ export default function AppPage() {
             eventsFetchedAt={vaultEvents.fetchedAt}
           />
 
+          {/* Vault summary — the old right rail's numbers, folded into the
+              Overview content as a dark card (round 3: ONE sidebar only).
+              Same live read as the Vault view, never a second source. */}
+          {summary ? (
+            <section className="lk-sumcard" aria-label="Vault summary">
+              <VaultDial className="lk-sumcard__dial" label="Vault dial — three member keys, two needed to open" />
+              <div>
+                <div className="lk-sumcard__title">Vault summary</div>
+                <div className="lk-sumcard__stats">
+                  <div className="lk-sumcard__stat"><b className="lk-nums">{summary.requests}</b><span>Requests on chain</span></div>
+                  <div className="lk-sumcard__stat"><b className="lk-nums">{summary.pending}</b><span>Pending</span></div>
+                  <div className="lk-sumcard__stat"><b className="lk-nums">{summary.actionable}</b><span>Can still be approved</span></div>
+                </div>
+              </div>
+              <div className="lk-sumcard__foot">
+                <span>In delay <b className="lk-nums">{summary.delay}</b></span>
+                <span>Released <b className="lk-nums">{summary.released}</b></span>
+                <span>Vetoed <b className="lk-nums">{summary.vetoed}</b></span>
+                <span>Diana block <b className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</b></span>
+                <span>Quorum <b>2 of 3</b></span>
+                <span>Delay <b>10 blocks</b></span>
+                <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" className="lk-mono">Vault {VAULT.address.slice(0, 10)}… ↗</a>
+                <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" className="lk-mono">Deploy tx {VAULT.deployTx.slice(0, 10)}… ↗</a>
+                <span>Bytecode 9,179 bytes — matches the current source byte-for-byte.</span>
+              </div>
+            </section>
+          ) : (
+            <section className="lk-sumcard" aria-label="Vault summary">
+              <div>
+                <div className="lk-sumcard__title">Vault summary</div>
+                <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Reading the vault from Diana…</p>
+              </div>
+            </section>
+          )}
+
           {/* Live chain cards */}
           <div className="lk-cards">
             <div className="lk-card">
@@ -590,7 +632,7 @@ export default function AppPage() {
               { label: 'Signing', value: 'This panel never asks for a signature and never sends a transaction by itself — the action panels below do, through this wallet.' },
               { label: 'Detection', value: (<span>QoreX via EIP-6963 · <code className="lk-codechip">rdns network.qore.qorex</code> · fallback <code className="lk-codechip">window.qorex.evm</code></span>) },
               { label: 'Privacy', value: 'Connecting reveals only your public address.' },
-              { label: 'No wallet yet?', value: <a href={QOREX_CHROME_DOWNLOAD_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Get QoreX (Chrome Web Store) ↗</a> },
+              { label: 'No wallet yet?', value: <a href={QOREX_CHROME_DOWNLOAD_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-link)' }}>Get QoreX (Chrome Web Store) ↗</a> },
             ]} />
 
             {!address && (
@@ -601,7 +643,7 @@ export default function AppPage() {
                     <select
                       value={selectedRdns}
                       onChange={(e) => setSelectedRdns(e.target.value)}
-                      style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit' }}
+                      style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-field-line)', background: 'var(--lk-field-bg)', color: 'inherit' }}
                     >
                       {wallets.map((w) => (
                         <option key={w.rdns ?? w.source} value={w.rdns ?? w.source}>
@@ -620,7 +662,7 @@ export default function AppPage() {
                 <button type="button" className="lk-btn lk-btn--primary" onClick={doConnect} disabled={connecting}>
                   <span>{connecting ? 'Waiting for the wallet…' : selectedWallet?.isQorex ? 'Connect QoreX' : 'Connect wallet'}</span>
                 </button>
-                {walletError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{walletError}</p>}
+                {walletError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-error)' }}>{walletError}</p>}
                 {nativeLane.present && (
                   <FactRows label="Native lane" rows={[
                     { label: 'Native lane', value: `Capabilities: ${nativeLane.capabilities.length > 0 ? nativeLane.capabilities.join(', ') : 'none declared by this build'}.`, status: <Tag kind="LIVE" title="signArbitrary live — probe A passed 29 Nov 2026 with a 4,627-byte ML-DSA-87 signature verified on chain" /> },
@@ -671,12 +713,12 @@ export default function AppPage() {
                     )}
                   </div>
                 )}
-                {walletError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{walletError}</p>}
+                {walletError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-error)' }}>{walletError}</p>}
 
                 <div style={{ marginTop: 16 }}>
                   <div className="lk-card__label">Post-quantum key status — live from precompile 0x…0a02</div>
                   {pqcLoading && <p className="lk-small lk-muted">Reading pqcKeyStatus for the connected address…</p>}
-                  {pqcError && <p role="alert" className="lk-small" style={{ color: 'var(--lk-red)' }}>Could not read the key status live: {pqcError} This is a read failure, not proof the address is unregistered — try reconnecting.</p>}
+                  {pqcError && <p role="alert" className="lk-small" style={{ color: 'var(--lk-error)' }}>Could not read the key status live: {pqcError} This is a read failure, not proof the address is unregistered — try reconnecting.</p>}
                   {pqc && !pqcLoading && (
                     <div>
                       <FactRows label="Post-quantum key status" rows={[
@@ -707,7 +749,7 @@ export default function AppPage() {
               {vaultLive.data ? <Tag kind="LIVE" title={`nextRequestId, getRequest and getSecret read from ${VAULT.address} on this visit`} /> : <Tag kind="SNAPSHOT" title="Live read pending or failed; the staged walkthrough below is not a substitute." />}
             </div>
             {vaultLive.error && !vaultLive.data && (
-              <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>Could not read the vault live: {vaultLive.error} The walkthrough below stays ILLUSTRATION — it is not live data.</p>
+              <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-error)' }}>Could not read the vault live: {vaultLive.error} The walkthrough below stays ILLUSTRATION — it is not live data.</p>
             )}
             {vaultLive.data ? (
               <div style={{ marginTop: 10 }}>
@@ -750,14 +792,22 @@ export default function AppPage() {
                 </table>
                 </div>
                 <p className="lk-small lk-tablehint">On a phone this table scrolls sideways — swipe → to see the expiry, release and requester columns.</p>
-                {Object.entries(vaultLive.data.secrets).map(([id, s]) => (
-                  <FactRows key={id} label={`Secret ${id.slice(0, 10)}`} rows={[
-                    { label: 'Secret', value: <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{id.slice(0, 18)}…</span> },
-                    { label: 'Members', value: `${s.members.length} members · k=${s.k} · delay ${s.delayBlocks} blocks` },
-                    { label: 'Member list', value: s.members.map((m) => shortAddress(m)).join(', ') },
-                    { label: 'Ciphertext hash', value: <span className="lk-mono">{s.ciphertextHash.slice(0, 18)}…</span> },
-                  ]} />
-                ))}
+                {Object.keys(vaultLive.data.secrets).length > 0 && (
+                  <details className="lk-fold">
+                    <summary className="lk-fold__summary">
+                      <span>Secrets on chain ({Object.keys(vaultLive.data.secrets).length})</span>
+                      <span className="lk-muted">ciphertext hashes and members</span>
+                    </summary>
+                    {Object.entries(vaultLive.data.secrets).map(([id, s]) => (
+                      <FactRows key={id} label={`Secret ${id.slice(0, 10)}`} rows={[
+                        { label: 'Secret', value: <span className="lk-mono" style={{ wordBreak: 'break-all' }}>{id.slice(0, 18)}…</span> },
+                        { label: 'Members', value: `${s.members.length} members · k=${s.k} · delay ${s.delayBlocks} blocks` },
+                        { label: 'Member list', value: s.members.map((m) => shortAddress(m)).join(', ') },
+                        { label: 'Ciphertext hash', value: <span className="lk-mono">{s.ciphertextHash.slice(0, 18)}…</span> },
+                      ]} />
+                    ))}
+                  </details>
+                )}
                 {(() => {
                   const dups = duplicateSecretGroups(vaultLive.data!.secrets);
                   if (dups.length === 0) return null;
@@ -790,7 +840,7 @@ export default function AppPage() {
               <p className="lk-small" style={{ marginTop: 12 }}>Connect QoreX above to see your membership and pending requests.</p>
             )}
             {address && membershipLoading && !membership && <p className="lk-small lk-muted" style={{ marginTop: 12 }}>Reading your membership from the vault…</p>}
-            {address && membershipError && <p role="alert" className="lk-small" style={{ marginTop: 12, color: 'var(--lk-red)' }}>Could not read your membership live: {membershipError}</p>}
+            {address && membershipError && <p role="alert" className="lk-small" style={{ marginTop: 12, color: 'var(--lk-error)' }}>Could not read your membership live: {membershipError}</p>}
             {address && membership && membership.length === 0 && (
               <p className="lk-small" style={{ marginTop: 12 }}>No secrets exist on this vault yet, so there is nothing to be a member of.</p>
             )}
@@ -820,7 +870,9 @@ export default function AppPage() {
 
           {/* Actions — vault actions + member card / key file / no-QoreX member. */}
           <div role="tabpanel" id="panel-act" aria-labelledby="tab-act" hidden={activeTab !== 'act'} className="lk-tabpanel">
-          {/* Vault actions — create / request / release from the connected wallet */}
+          {/* Vault actions — the action deck (round 3): three cards, the
+              form opens below the selected card; the QoreX / key-file
+              panels live under the third card. */}
           <VaultActions
             address={address}
             provider={connectedProvider}
@@ -828,10 +880,10 @@ export default function AppPage() {
             chainBlock={chain.block}
             liveSecrets={vaultLive.data?.secrets ?? {}}
             onAction={setLastActionTx}
+            action={action}
+            onSelectAction={setAction}
+            b4={<B4Panels address={address} membership={membership} nativeLane={nativeLane} pqc={pqc} provider={connectedProvider} onDiana={onDiana} />}
           />
-
-          {/* B4: member card + key file + no-QoreX member (Pattern A / C) */}
-          <B4Panels address={address} membership={membership} nativeLane={nativeLane} pqc={pqc} provider={connectedProvider} onDiana={onDiana} />
           </div>
 
           {/* Proof — audit trail, staged walkthrough, registry. */}
@@ -937,7 +989,7 @@ export default function AppPage() {
                       <b style={{ minWidth: 140 }}>{e.name}</b>
                       <span style={{ flex: 1 }}>{e.detail}</span>
                       <span className="lk-muted lk-nums">block {e.block.toLocaleString('en-US')}</span>
-                      <a href={`${EXPLORER_TX}${e.txHash}`} target="_blank" rel="noreferrer" className="lk-mono" style={{ color: 'var(--lk-brass-deep)' }}>tx {e.txHash.slice(0, 10)}… ↗</a>
+                      <a href={`${EXPLORER_TX}${e.txHash}`} target="_blank" rel="noreferrer" className="lk-mono" style={{ color: 'var(--lk-link)' }}>tx {e.txHash.slice(0, 10)}… ↗</a>
                     </div>
                   ))}
                 </div>
@@ -968,8 +1020,8 @@ export default function AppPage() {
           <section className="lk-panel" id="registry" aria-label="Registry status">
             <h2>Multisig registry</h2>
             <FactRows label="Registry status" rows={[
-              { label: 'Vault', value: <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.address}</a>, status: <Tag kind="LIVE" title="Deployed, verified by eth_getCode" /> },
-              { label: 'Deploy tx', value: <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a> },
+              { label: 'Vault', value: <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-link)' }} className="lk-mono">{VAULT.address}</a>, status: <Tag kind="LIVE" title="Deployed, verified by eth_getCode" /> },
+              { label: 'Deploy tx', value: <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-link)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a> },
               { label: 'Deploy block', value: <span className="lk-nums">{VAULT.deployBlock.toLocaleString('en-US')}</span> },
               { label: 'Bytecode', value: '9,179 bytes — matches the current source (commit 93c9c7b) byte-for-byte, verified by eth_getCode.' },
               { label: 'Registry endpoint', value: (<span><span className="lk-pill lk-pill--muted">GET</span>{' '}<code className="lk-codechip">/qorechain/pqc/v1/multisig/{VAULT_BECH32}</code></span>) },
@@ -977,7 +1029,7 @@ export default function AppPage() {
               { label: 'Requests', value: 'Live requests and members are read from the vault — see Live vault state above.' },
             ]} />
             <p className="lk-small" style={{ marginTop: 12 }}>
-              <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Open the Diana explorer ↗</a>
+              <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-link)' }}>Open the Diana explorer ↗</a>
             </p>
           </section>
           </div>
@@ -991,30 +1043,6 @@ export default function AppPage() {
           ))}
         </nav>
       </div>
-      <aside className="lk-shell__rail" aria-label="Vault summary">
-        <div className="lk-shell__rail-title">Vault summary</div>
-        <VaultDial className="lk-shell__rail-dial" />
-        {rail ? (
-          <dl className="lk-shell__rail-rows">
-            <div><dt>Requests on chain</dt><dd className="lk-nums">{rail.requests}</dd></div>
-            <div><dt>Pending</dt><dd className="lk-nums">{rail.pending}</dd></div>
-            <div><dt>Can still be approved</dt><dd className="lk-nums">{rail.actionable}</dd></div>
-            <div><dt>In delay</dt><dd className="lk-nums">{rail.delay}</dd></div>
-            <div><dt>Released</dt><dd className="lk-nums">{rail.released}</dd></div>
-            <div><dt>Vetoed</dt><dd className="lk-nums">{rail.vetoed}</dd></div>
-            <div><dt>Diana block</dt><dd className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</dd></div>
-            <div><dt>Quorum</dt><dd>2 of 3</dd></div>
-            <div><dt>Delay</dt><dd>10 blocks</dd></div>
-          </dl>
-        ) : (
-          <p className="lk-shell__rail-loading">Reading the vault from Diana…</p>
-        )}
-        <div className="lk-shell__rail-links">
-          <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" className="lk-mono">Vault {VAULT.address.slice(0, 10)}… ↗</a>
-          <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" className="lk-mono">Deploy tx {VAULT.deployTx.slice(0, 10)}… ↗</a>
-        </div>
-        <p className="lk-shell__rail-note">Bytecode 9,179 bytes — matches the current source byte-for-byte.</p>
-      </aside>
     </div>
   );
 }

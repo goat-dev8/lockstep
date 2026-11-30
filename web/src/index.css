@@ -20,6 +20,13 @@
   --lk-dark-2: #221d15;
   --lk-green: #2e7d4f;
   --lk-red: #a33b2e;
+  /* Flipping vars — paper values on the landing, dark values inside the
+     /app shell (.lk-shell overrides them below). Inline input/link
+     styles use these so one component works in both worlds. */
+  --lk-link: var(--lk-brass-deep);
+  --lk-field-bg: var(--lk-surface);
+  --lk-field-line: var(--lk-line);
+  --lk-error: var(--lk-red);
 }
 
 html { scroll-behavior: auto; scroll-padding-top: 96px; }
@@ -618,14 +625,22 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
    inside /app. Full-height dark vault room (#16130e) + copper/brass —
    RELAY's layout, Lockstep's identity (NOT lime). The document never
    scrolls: the shell is 100dvh and only the content column scrolls,
-   and only when a view is taller than the viewport. Sidebar left,
-   summary rail right (wide screens), bottom nav on phones. Panels stay
-   mounted and are only hidden, so wallet input and action forms keep
-   their state across switches. */
+   and only when a view is taller than the viewport. Sidebar left ONLY —
+   the right summary rail is gone (round 3); the summary is a dark card
+   in the content. Bottom nav on phones. Panels stay mounted and are
+   only hidden, so wallet input and action forms keep their state
+   across switches. */
 .lk-shell {
   height: 100dvh;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr) 300px;
+  grid-template-columns: 248px minmax(0, 1fr);
+  /* ONE sidebar only — the right summary rail is gone (round 3): the
+     summary lives in the main view as a dark card. Inline links and
+     inputs flip to their dark values inside the shell. */
+  --lk-link: var(--lk-brass-soft);
+  --lk-field-bg: #16130e;
+  --lk-field-line: #55503f;
+  --lk-error: #f0a49a;
   background:
     radial-gradient(900px 620px at 85% 0%, rgba(233, 196, 106, 0.07), rgba(233, 196, 106, 0) 60%),
     var(--lk-dark);
@@ -708,11 +723,11 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-shell .lk-cards { margin: 16px 0 0; gap: 12px; }
 .lk-shell .lk-card { padding: 16px; }
 .lk-shell .lk-card__value { font-size: 1.6rem; }
-/* Panels and cards are light paper inside the dark shell: reset the text
-   colour the shell sets (paper-on-dark) back to ink — without this every
-   unstyled heading, fact value and table cell renders paper-on-paper
-   and vanishes. Caught by the live screenshots, 30 Nov 2026. */
-.lk-shell .lk-panel, .lk-shell .lk-card { color: var(--lk-ink); }
+/* Panels and cards are DARK inside the dark shell (round 3): no white
+   paper card anywhere — every card is the same dark vault surface as
+   the shell, with paper text. The old paper reset (516d1f8) is gone;
+   the shell no longer fights its own panels. */
+.lk-shell .lk-panel, .lk-shell .lk-card { background: var(--lk-dark-2); border-color: #3a3122; color: var(--lk-paper); }
 /* Sections inside a panel scroll clear of the top strip, not a fixed nav. */
 .lk-shell .lk-tabpanel section[id], .lk-shell .lk-tabpanel [id] { scroll-margin-top: 16px; }
 /* The live requests table scrolls inside its own box, so the Vault view
@@ -721,22 +736,8 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-shell .lk-table { margin-top: 0; }
 .lk-shell .lk-tablewrap thead th { position: sticky; top: 0; background: var(--lk-surface); z-index: 1; }
 
-/* Summary rail — the vault's live numbers, always visible on wide screens. */
-.lk-shell__rail { min-height: 0; overflow-y: auto; padding: 22px 20px; border-left: 1px solid #2c2517; background: rgba(34, 29, 21, 0.55); }
-.lk-shell__rail-title { font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--lk-brass-soft); }
-.lk-shell__rail-dial { display: block; width: 132px; height: 132px; margin: 18px auto 6px; }
-.lk-shell__rail-rows { margin: 14px 0 0; }
-.lk-shell__rail-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2c2517; }
-.lk-shell__rail-rows dt { font-size: 1rem; color: #b8b09c; }
-.lk-shell__rail-rows dd { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--lk-paper); text-align: right; }
-.lk-shell__rail-loading { margin-top: 16px; color: #b8b09c; font-size: 1rem; }
-.lk-shell__rail-links { display: grid; gap: 8px; margin-top: 18px; }
-.lk-shell__rail-links a { color: var(--lk-brass-soft); text-decoration: none; overflow-wrap: anywhere; }
-.lk-shell__rail-note { margin-top: 14px; font-size: 0.95rem; line-height: 1.5; color: #8a8371; }
-
 /* Mobile bottom nav — the sidebar's four items, always reachable. */
 .lk-shell__mobilebar { display: none; }
-@media (max-width: 1279px) { .lk-shell { grid-template-columns: 248px minmax(0, 1fr); } .lk-shell__rail { display: none; } }
 @media (max-width: 640px) {
   .lk-shell { grid-template-columns: minmax(0, 1fr); }
   .lk-shell__side { display: none; }
@@ -884,3 +885,116 @@ details[open] > .lk-walkthrough__summary::after { content: '−'; }
   .lk-flow__pulse, .lk-dial__ring { animation: none; }
   .lk-flow__rail-fill { transition: none; }
 }
+
+/* ---- /app redesign round 3 (30 Nov 2026): one sidebar, all dark ----
+   The user rejected the round-2 build: two sidebars (left nav + right
+   summary rail) and a white paper card pasted into the dark shell.
+   Round 3: the rail is gone — the summary is a dark card in the
+   content; every panel, card, fact row, tag, pill, table and input in
+   the shell is dark. Nothing paper-coloured renders inside the shell.
+   All overrides are scoped under .lk-shell so the landing stays paper. */
+
+/* Summary card — the old rail's numbers, folded into the Overview
+   content as a dark card (RELAY's Deployment Summary sits in its
+   content area, not as a rail). Same live read as the Vault view. */
+.lk-sumcard { background: var(--lk-dark-2); border: 1px solid #3a3122; border-radius: 16px; padding: 20px 24px; margin-top: 22px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 28px; align-items: center; }
+.lk-sumcard__dial { width: 112px; height: 112px; flex: none; }
+.lk-sumcard__title { font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--lk-brass-soft); }
+.lk-sumcard__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; margin-top: 10px; }
+.lk-sumcard__stat b { display: block; font-family: "Iowan Old Style", Georgia, serif; font-size: 1.9rem; font-weight: 700; line-height: 1.1; color: var(--lk-paper); }
+.lk-sumcard__stat span { display: block; font-size: 0.9rem; color: #b8b09c; margin-top: 2px; }
+.lk-sumcard__foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 22px; border-top: 1px solid #33302a; padding-top: 12px; font-size: 0.95rem; color: #b8b09c; }
+.lk-sumcard__foot b { color: var(--lk-paper); }
+.lk-sumcard__foot a { color: var(--lk-brass-soft); }
+@media (max-width: 640px) {
+  .lk-sumcard { grid-template-columns: minmax(0, 1fr); padding: 18px; }
+  .lk-sumcard__dial { display: none; }
+  .lk-sumcard__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Action deck — RELAY's Deploy pattern, Lockstep's actions: one
+   numbered step, three dark selection cards, the form inline below
+   the selected card. Selected = brass border + check badge. */
+.lk-actdeck__step { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 22px; }
+.lk-actdeck__step-n { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; letter-spacing: 2px; color: var(--lk-brass-soft); }
+.lk-actdeck__step-label { font-size: 1rem; color: #b8b09c; }
+.lk-actcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.lk-actcard { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 168px; padding: 20px; border-radius: 16px; border: 1px solid #3a3122; background: var(--lk-dark-2); color: var(--lk-paper); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s var(--lk-ease), background 0.2s var(--lk-ease); }
+.lk-actcard:hover { border-color: #8c6a1f; }
+.lk-actcard:focus-visible { outline: 3px solid var(--lk-brass-soft); outline-offset: 2px; }
+.lk-actcard[aria-pressed="true"] { border: 2px solid #c9a13b; background: #2a2318; padding: 19px; }
+.lk-actcard__check { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 50%; background: #c9a13b; color: #16130e; display: none; align-items: center; justify-content: center; font-size: 1rem; font-weight: 700; line-height: 1; }
+.lk-actcard[aria-pressed="true"] .lk-actcard__check { display: flex; }
+.lk-actcard__icon { width: 40px; height: 40px; color: var(--lk-brass-soft); flex: none; }
+.lk-actcard__title { font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
+.lk-actcard__cap { font-size: 1rem; line-height: 1.45; color: #b8b09c; }
+.lk-actcard__meta { margin-top: auto; font-family: ui-monospace, Menlo, monospace; font-size: 0.78rem; letter-spacing: 1px; text-transform: uppercase; color: #a89e86; }
+.lk-actpanel { margin-top: 14px; animation: lk-view-in 0.35s var(--lk-ease) both; }
+.lk-actpanel > .lk-panel { margin-bottom: 0; }
+@media (max-width: 900px) {
+  .lk-actcards { grid-template-columns: minmax(0, 1fr); }
+  .lk-actcard { min-height: 0; }
+}
+
+/* Fold — a collapsible section inside a view (member tools, secrets on
+   chain). Closed by default: long content folds instead of stretching
+   the column to ~3,400px. */
+.lk-fold { margin-top: 14px; }
+.lk-fold__summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; list-style: none; font-size: 1.05rem; font-weight: 700; color: var(--lk-paper); padding: 4px 0; }
+.lk-fold__summary::-webkit-details-marker { display: none; }
+.lk-fold__summary::marker { content: ''; }
+.lk-fold__summary::after { content: '+'; font-size: 1.5rem; line-height: 1; color: var(--lk-brass-soft); font-weight: 700; }
+.lk-fold[open] > .lk-fold__summary::after { content: '−'; }
+.lk-fold__summary[aria-expanded="true"]::after { content: '−'; }
+.lk-fold__summary .lk-muted { color: #b8b09c; font-weight: 400; }
+button.lk-fold__summary { width: 100%; background: none; border: 0; font: inherit; text-align: left; }
+
+/* ---- Dark shell overrides (round 3) ---- */
+.lk-shell .lk-facts__row { border-bottom-color: #33302a; }
+.lk-shell .lk-facts__label { color: #b8b09c; }
+.lk-shell .lk-facts__value { color: var(--lk-paper); }
+.lk-shell .lk-tag { background: #16130e; border-color: #55503f; color: #cfc8b8; }
+.lk-shell .lk-tag--live { background: #1d2b1f; border-color: #2e5c38; color: #8fd6a8; }
+.lk-shell .lk-tag--recorded { background: #2a2318; border-color: #8c6a1f; color: #e9dcb8; }
+.lk-shell .lk-tag--illustration { background: transparent; border-color: #55503f; color: #a89e86; }
+.lk-shell .lk-tag--snapshot { background: #221d15; border-color: #3a3122; color: #b8b09c; }
+.lk-shell .lk-tag--probe-gated { background: #2a2318; border-color: #d9a441; color: #e9dcb8; }
+.lk-shell .lk-pill--ok { background: #1d2b1f; color: #8fd6a8; }
+.lk-shell .lk-pill--wait { background: #2a2318; color: #e9dcb8; }
+.lk-shell .lk-pill--veto { background: #3a1d18; color: #f0a49a; }
+.lk-shell .lk-pill--muted { background: #2c2517; color: #b8b09c; }
+.lk-shell .lk-table th { color: #a89e86; }
+.lk-shell .lk-table th, .lk-shell .lk-table td { border-bottom-color: #33302a; }
+.lk-shell .lk-tablewrap thead th { background: var(--lk-dark-2); }
+.lk-shell .lk-codechip { background: #16130e; border-color: #55503f; color: #e9dcb8; }
+.lk-shell .lk-member { border-bottom-color: #33302a; }
+.lk-shell .lk-audit__row { border-bottom-color: #33302a; }
+.lk-shell .lk-progress { background: #33302a; }
+.lk-shell .lk-pipeline__bar { background: #33302a; }
+.lk-shell .lk-pipeline__stage span { color: #b8b09c; }
+.lk-shell .lk-pipeline__stage.is-active .lk-pipeline__bar { background: repeating-linear-gradient(-45deg, #33302a 0 8px, #2a2318 8px 16px); border-color: #8c6a1f; }
+.lk-shell input[type="text"], .lk-shell input[type="password"], .lk-shell input[type="number"], .lk-shell select, .lk-shell textarea { background: var(--lk-field-bg); border-color: var(--lk-field-line); color: var(--lk-paper); }
+.lk-shell input::placeholder { color: #8a8371; }
+.lk-shell .lk-field__label { color: #e9dcb8; }
+.lk-shell .lk-btn--ghost { border-color: #b8b09c; color: var(--lk-paper); }
+.lk-shell .lk-btn--ghost::before { background: #3a3122; }
+.lk-shell .lk-btn--ghost:hover { color: var(--lk-paper); }
+.lk-shell .lk-notice { background: #2a2318; border-color: #8c6a1f; color: #f5f1e8; }
+.lk-shell p[role="alert"] { color: #f0a49a; }
+.lk-shell .lk-muted { color: #b8b09c; }
+.lk-shell .lk-viewhead__sandbox { color: #a89e86; }
+.lk-shell .lk-panel__lead { color: #b8b09c; }
+.lk-shell .lk-card__label { color: #b8b09c; }
+.lk-shell .lk-flow__rail-track { background: #3a3122; }
+.lk-shell .lk-flow__tumbler-ring { fill: #16130e; stroke: #55503f; }
+.lk-shell .lk-flow__tumbler-n { fill: #b8b09c; }
+.lk-shell .lk-flow__step.is-done .lk-flow__tumbler-ring { fill: var(--lk-brass); stroke: var(--lk-brass); }
+.lk-shell .lk-flow__step.is-current .lk-flow__tumbler-ring { stroke: var(--lk-brass-soft); }
+.lk-shell .lk-flow__link { color: var(--lk-paper); }
+.lk-shell .lk-flow__link:hover { color: var(--lk-brass-soft); }
+.lk-shell .lk-flow__state { border-color: #55503f; color: #b8b09c; }
+.lk-shell .lk-flow__state--done { background: #1d2b1f; border-color: #2e5c38; color: #8fd6a8; }
+.lk-shell .lk-flow__state--current { background: #2a2318; border-color: #8c6a1f; color: #e9dcb8; }
+.lk-shell .lk-flow__detail { color: #b8b09c; }
+.lk-shell .lk-skel { background: #33302a; }
+.lk-shell .lk-walkthrough__summary::after { color: var(--lk-brass-soft); }

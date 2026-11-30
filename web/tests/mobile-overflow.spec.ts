@@ -34,8 +34,11 @@ test('/app stays 390px wide and the summary counts every request', async ({ page
   const wrap = page.locator('.lk-tablewrap');
   await expect(wrap).toBeVisible();
   expect(await wrap.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-  // The Pattern C "Vault address" input lives on the Actions tab.
+  // The Pattern C "Vault address" input lives on the Actions tab, under
+  // the third card and inside the member-tools fold.
   await page.locator('.lk-shell__mobilebar').getByRole('button', { name: 'Actions' }).click();
+  await page.locator('.lk-actcard', { hasText: 'Approve · Veto · Re-seal' }).click();
+  await page.locator('#member-tools > summary').click();
   const vaultInput = page.getByLabel('Vault address');
   const box = await vaultInput.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(391);

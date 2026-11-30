@@ -41,6 +41,11 @@ async function ethCall(to: string, data: string): Promise<string> {
 test('Pattern C: fresh browser identity registers, cards, and approves live on Diana', async ({ page }) => {
   await page.goto('/app#act');
 
+  // The key file lives under the third action card, inside member tools.
+  await page.locator('.lk-actcard', { hasText: 'Approve · Veto · Re-seal' }).click();
+  await page.locator('#member-tools > summary').click();
+  await expect(page.getByRole('heading', { name: 'Key file — your decryption key' })).toBeVisible();
+
   // 1. Generate the identity in the page and export the key file.
   await page.getByLabel('Key file passphrase').fill('test-passphrase-123');
   await page.getByRole('button', { name: 'Generate my browser identity' }).click();

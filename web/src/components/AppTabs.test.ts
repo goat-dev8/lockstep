@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_TABS, sectionIdForHash, tabForHash } from './AppTabs';
+import { APP_TABS, actionForHash, sectionIdForHash, tabForHash } from './AppTabs';
 
 describe('tabForHash', () => {
   it('opens the tab its own anchor names', () => {
@@ -42,5 +42,26 @@ describe('sectionIdForHash', () => {
     expect(sectionIdForHash('#proof')).toBeNull();
     expect(sectionIdForHash('')).toBeNull();
     expect(sectionIdForHash('#nope')).toBeNull();
+  });
+});
+
+describe('actionForHash', () => {
+  it('selects the create card for the actions section', () => {
+    expect(actionForHash('#vault-actions')).toBe('create');
+  });
+
+  it('selects the QoreX card for the B4 sections', () => {
+    expect(actionForHash('#b4-pattern-a')).toBe('act');
+    expect(actionForHash('#b4-keyfile')).toBe('act');
+    expect(actionForHash('#b4-pattern-c')).toBe('act');
+  });
+
+  it('returns null for tab anchors, other sections and unknown hashes', () => {
+    expect(actionForHash('#act')).toBeNull();
+    expect(actionForHash('#vault')).toBeNull();
+    expect(actionForHash('#wallet')).toBeNull();
+    expect(actionForHash('#live-vault')).toBeNull();
+    expect(actionForHash('')).toBeNull();
+    expect(actionForHash('#nope')).toBeNull();
   });
 });

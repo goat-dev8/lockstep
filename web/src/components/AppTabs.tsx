@@ -52,6 +52,27 @@ export function tabForHash(hash: string): AppTabId {
   return SECTION_TO_TAB[id] ?? 'overview';
 }
 
+/** The three action cards on the Actions tab (round 3): create a secret,
+    open a request (and release it), or approve · veto · re-seal with
+    QoreX. The selected card is AppPage state — the view-head "Create a
+    secret" button and the flow stepper's step-4 link both select it. */
+export type ActionId = 'create' | 'request' | 'act';
+
+/** Which action card a section anchor selects on the Actions tab. */
+export const SECTION_TO_ACTION: Readonly<Record<string, ActionId>> = {
+  'vault-actions': 'create',
+  'b4-pattern-a': 'act',
+  'b4-keyfile': 'act',
+  'b4-pattern-c': 'act',
+};
+
+/** The action card a URL hash selects, or null when the hash is not an
+    action section — a tab anchor or an Overview/Vault/Proof section. */
+export function actionForHash(hash: string): ActionId | null {
+  const id = hash.replace(/^#/, '');
+  return SECTION_TO_ACTION[id] ?? null;
+}
+
 /** The section id a URL hash points at, or null when the hash is a tab
     anchor (or unknown) — a tab anchor scrolls to the tab bar instead. */
 export function sectionIdForHash(hash: string): string | null {

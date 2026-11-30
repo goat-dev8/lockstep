@@ -24,7 +24,7 @@
  *   as an encrypted key file the member downloads (passphrase-protected).
  *   The mnemonic is never displayed, never logged, never sent anywhere.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FactRows, Tag } from './bits';
 import { VAULT } from '../lib/live';
 import {
@@ -130,6 +130,25 @@ export function B4Panels({
   const [cError, setCError] = useState<string | null>(null);
 
   const kemHash = identity ? kemPubkeyHashHex(identity.seal.mlkemPublicKey) : null;
+
+  /* Member tools fold (round 3): the key file + no-QoreX member panels
+     fold closed so the Actions view fits one viewport. Pattern A stays
+     open — it is the panel most members use. A deep link to #b4-keyfile
+     or #b4-pattern-c opens the fold (and scrolls to the section). */
+  const [toolsOpen, setToolsOpen] = useState(() =>
+    window.location.hash === '#b4-keyfile' || window.location.hash === '#b4-pattern-c',
+  );
+  useEffect(() => {
+    const onHash = () => {
+      const h = window.location.hash;
+      if (h === '#b4-keyfile' || h === '#b4-pattern-c') {
+        setToolsOpen(true);
+        window.setTimeout(() => document.getElementById(h.slice(1))?.scrollIntoView({ block: 'start' }), 0);
+      }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   async function doGenerateIdentity() {
     setIdentityBusy(true);
@@ -531,7 +550,21 @@ export function B4Panels({
           </button>
         </div>
         {!address && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Connect QoreX above to sign a card.</p>}
-        {address && !identity && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Generate a browser identity below first — the card binds your page-made KEM key to this QoreX address.</p>}
+        {address && !identity && (
+          <p className="lk-small lk-muted" style={{ marginTop: 8 }}>
+            Generate a browser identity in the member tools below first — the card binds your page-made KEM key to this QoreX address.{' '}
+            <button
+              type="button"
+              className="lk-btn lk-btn--ghost lk-btn--sm"
+              onClick={() => {
+                setToolsOpen(true);
+                window.setTimeout(() => document.getElementById('b4-keyfile')?.scrollIntoView({ block: 'start' }), 0);
+              }}
+            >
+              <span>Open member tools</span>
+            </button>
+          </p>
+        )}
         {address && pqc && !pqc.eligible && (
           <p className="lk-small lk-muted" style={{ marginTop: 8 }}>
             Key status: {describePqcIneligibility(pqc)} — the vault will refuse this card until that is fixed. QoreX can still sign, but the broadcast will fail until then.
@@ -580,7 +613,7 @@ export function B4Panels({
                   onChange={(e) => setResealRequestId(e.target.value)}
                   placeholder={myInDelay[0] ? String(myInDelay[0].id) : 'id'}
                   aria-label="Request id to re-seal"
-                  style={{ width: 70, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit' }}
+                  style={{ width: 70, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-field-line)', background: 'var(--lk-field-bg)', color: 'inherit' }}
                 />
               </label>
               <label className="lk-small" style={{ flex: '1 1 280px' }}>
@@ -591,7 +624,7 @@ export function B4Panels({
                   onChange={(e) => setResealEnvelopeHash(e.target.value)}
                   placeholder="0x… (keccak of your re-sealed envelope)"
                   aria-label="Re-sealed envelope hash"
-                  style={{ width: '100%', maxWidth: 460, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit', fontFamily: 'ui-monospace, Menlo, monospace', boxSizing: 'border-box' }}
+                  style={{ width: '100%', maxWidth: 460, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-field-line)', background: 'var(--lk-field-bg)', color: 'inherit', fontFamily: 'ui-monospace, Menlo, monospace', boxSizing: 'border-box' }}
                 />
               </label>
               <button type="button" className="lk-btn lk-btn--sm" onClick={() => void doResealWithQorex()} disabled={signBusy || !address}>
@@ -605,7 +638,7 @@ export function B4Panels({
           </div>
         )}
         {signNote && <p role="status" className="lk-small" style={{ marginTop: 10 }}>{signNote}</p>}
-        {signError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{signError}</p>}
+        {signError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-error)' }}>{signError}</p>}
         {pendingBroadcast && (
           <div style={{ marginTop: 12 }}>
             <button
@@ -628,15 +661,20 @@ export function B4Panels({
         {broadcastNote && (
           <p role="status" className="lk-small" style={{ marginTop: 10, wordBreak: 'break-all' }}>
             {broadcastNote}{' '}
-            <a href={`${EXPLORER}/tx/${broadcastNote.split('tx ')[1]?.split(' ')[0] ?? ''}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>
+            <a href={`${EXPLORER}/tx/${broadcastNote.split('tx ')[1]?.split(' ')[0] ?? ''}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-link)' }}>
               Open the tx in the explorer ↗
             </a>
           </p>
         )}
-        {broadcastError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{broadcastError}</p>}
+        {broadcastError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-error)' }}>{broadcastError}</p>}
       </section>
 
-      {/* Key file (Pattern C) */}
+      {/* Key file (Pattern C) — inside the member-tools fold (round 3). */}
+      <details className="lk-fold" id="member-tools" open={toolsOpen} onToggle={(e) => setToolsOpen(e.currentTarget.open)}>
+        <summary className="lk-fold__summary">
+          <span>Member tools <span className="lk-muted">· key file &amp; no-QoreX member</span></span>
+          <Tag kind="LIVE" title="The key file and the no-QoreX member run live in this browser — no server, no keys typed in." />
+        </summary>
       <section className="lk-panel" id="b4-keyfile" aria-label="Key file">
         <div className="lk-panel__head">
           <h2>Key file — your decryption key</h2>
@@ -655,7 +693,7 @@ export function B4Panels({
             value={passphrase}
             onChange={(e) => setPassphrase(e.target.value)}
             autoComplete="new-password"
-            style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit', minWidth: 220 }}
+            style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-field-line)', background: 'var(--lk-field-bg)', color: 'inherit', minWidth: 220 }}
           />
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
@@ -691,7 +729,7 @@ export function B4Panels({
           ]} />
         )}
         {identityNote && <p role="status" className="lk-small" style={{ marginTop: 10 }}>{identityNote}</p>}
-        {identityError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{identityError}</p>}
+        {identityError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-error)' }}>{identityError}</p>}
       </section>
 
       {/* Member without QoreX (Pattern C, proven live 29 Nov 2026) */}
@@ -712,7 +750,7 @@ export function B4Panels({
             value={cVault}
             onChange={(e) => setCVault(e.target.value)}
             aria-label="Vault address"
-            style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit', width: '100%', maxWidth: 480, minWidth: 0, fontFamily: 'ui-monospace, Menlo, monospace', boxSizing: 'border-box' }}
+            style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-field-line)', background: 'var(--lk-field-bg)', color: 'inherit', width: '100%', maxWidth: 480, minWidth: 0, fontFamily: 'ui-monospace, Menlo, monospace', boxSizing: 'border-box' }}
           />
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
@@ -735,7 +773,7 @@ export function B4Panels({
               value={cRequestId}
               onChange={(e) => setCRequestId(e.target.value)}
               aria-label="Request id"
-              style={{ width: 70, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit' }}
+              style={{ width: 70, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-field-line)', background: 'var(--lk-field-bg)', color: 'inherit' }}
             />
           </label>
           <label className="lk-small">
@@ -746,7 +784,7 @@ export function B4Panels({
               value={cMemberIdx}
               onChange={(e) => setCMemberIdx(e.target.value)}
               aria-label="Member index"
-              style={{ width: 70, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit' }}
+              style={{ width: 70, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-field-line)', background: 'var(--lk-field-bg)', color: 'inherit' }}
             />
           </label>
           <button type="button" className="lk-btn lk-btn--primary" onClick={doApproveWithBrowser} disabled={!identity || cBusy}>
@@ -761,13 +799,14 @@ export function B4Panels({
         )}
         {cNote && cNote.includes('tx ') && (
           <p className="lk-small" style={{ marginTop: 4 }}>
-            <a href={`${EXPLORER}/tx/${cNote.split('tx ')[1]?.split(' ')[0] ?? ''}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>
+            <a href={`${EXPLORER}/tx/${cNote.split('tx ')[1]?.split(' ')[0] ?? ''}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-link)' }}>
               Open the tx in the explorer ↗
             </a>
           </p>
         )}
-        {cError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-red)' }}>{cError}</p>}
+        {cError && <p role="alert" className="lk-small" style={{ marginTop: 10, color: 'var(--lk-error)' }}>{cError}</p>}
       </section>
+      </details>
     </>
   );
 }

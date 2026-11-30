@@ -6,12 +6,20 @@
  * it in a passphrase-encrypted key file, downloads it, re-imports it,
  * and seals/opens a test share. The live Diana half is pattern-c.spec.ts.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+
+/** Open the third action card (Approve · Veto · Re-seal) and the
+    member-tools fold — the key file lives inside both (round 3). */
+async function openMemberTools(page: Page) {
+  await page.locator('.lk-actcard', { hasText: 'Approve · Veto · Re-seal' }).click();
+  await page.locator('#member-tools > summary').click();
+  await expect(page.getByRole('heading', { name: 'Key file — your decryption key' })).toBeVisible();
+}
 
 test('key file: generate identity, decryption check, download, re-import', async ({ page }) => {
   await page.goto('/app#act');
-  await expect(page.getByRole('heading', { name: 'Key file — your decryption key' })).toBeVisible();
+  await openMemberTools(page);
 
   await page.getByLabel('Key file passphrase').fill('test-passphrase-123');
   await page.getByRole('button', { name: 'Generate my browser identity' }).click();
@@ -41,6 +49,7 @@ test('key file: generate identity, decryption check, download, re-import', async
 
 test('key file: a wrong passphrase does not open the file', async ({ page }) => {
   await page.goto('/app#act');
+  await openMemberTools(page);
   await page.getByLabel('Key file passphrase').fill('test-passphrase-123');
   await page.getByRole('button', { name: 'Generate my browser identity' }).click();
   await expect(page.locator('#b4-keyfile [role="status"]')).toContainText('Browser identity generated', { timeout: 30_000 });
@@ -57,6 +66,7 @@ test('key file: a wrong passphrase does not open the file', async ({ page }) => 
 
 test('Pattern A panel states the live gate and the native lane honestly', async ({ page }) => {
   await page.goto('/app#act');
+  await page.locator('.lk-actcard', { hasText: 'Approve · Veto · Re-seal' }).click();
   await expect(page.getByRole('heading', { name: 'Member card & approvals with QoreX' })).toBeVisible();
   await expect(page.getByText('signArbitrary advertised: no')).toBeVisible();
   // Probe A passed live 29 Nov 2026 — the gate is LIVE, not PROBE-GATED.

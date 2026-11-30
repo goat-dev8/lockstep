@@ -2,8 +2,9 @@
  * Dashboard full redesign on /app (30 Nov 2026): RELAY-model app shell.
  * Replaces the rejected sidebar build — no site header, no hero, no
  * footer inside the dashboard; the shell is 100dvh, the document never
- * scrolls, sidebar left, summary rail right (wide screens), bottom nav
- * on phones. One huge headline + one primary action per view.
+ * scrolls, sidebar left ONLY (round 3: the right summary rail is gone —
+ * the summary is a dark card in the Overview content), bottom nav on
+ * phones. One huge headline + one primary action per view.
  *
  * - Overview is the default view: flow stepper + proof band visible, the
  *   Vault view's panels hidden (still in the DOM — panels stay mounted so
@@ -12,6 +13,10 @@
  *   view; back/forward moves between views; arrow keys move between items.
  * - A flow-stepper link opens the view holding its target and scrolls
  *   to it inside the content column.
+ * - The Actions tab is a deck of three dark selection cards (round 3) —
+ *   Create / Request / Approve · Veto · Re-seal — the form opens below
+ *   the selected card; the key file + no-QoreX member fold closed in
+ *   member tools under the third card.
  * - Copy-density fixes (kept): the Detection code identifiers never break
  *   mid-token (scrollable chips), expired requests are one structured row,
  *   and the Actions form is label-above-input with 48px fields.
@@ -37,7 +42,10 @@ test('the shell replaces header + hero: no nav, no hero, document never scrolls'
   await expect(page.locator('.lk-shell')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'The vault is live.' })).toBeVisible();
   await expect(page.locator('.lk-shell__side')).toBeVisible();
-  await expect(page.locator('.lk-shell__rail')).toBeVisible();
+  // Round 3: ONE sidebar only — the right summary rail is gone; the
+  // summary is a dark card in the Overview content instead.
+  await expect(page.locator('.lk-shell__rail')).toHaveCount(0);
+  await expect(page.locator('.lk-sumcard')).toBeVisible();
   // The shell is 100dvh: the document itself is exactly one viewport tall.
   const doc = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: window.innerHeight, sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
   expect(doc.sh).toBe(doc.ih);
@@ -70,7 +78,11 @@ test('clicking a sidebar item switches the view and updates the hash', async ({ 
   await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(page).toHaveURL(/\/app#act$/);
   await expect(page.getByRole('heading', { name: 'Do something real.' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Do something real — create, request, release' })).toBeVisible();
+  // The Actions tab is a deck of three dark cards — the create form is
+  // open below the selected (first) card.
+  await expect(page.locator('.lk-actcard')).toHaveCount(3);
+  await expect(page.locator('.lk-actcard').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Create a secret' })).toBeVisible();
 });
 
 test('deep links open their view: #proof, #act, and section anchors', async ({ page }) => {
@@ -80,7 +92,15 @@ test('deep links open their view: #proof, #act, and section anchors', async ({ p
 
   await gotoApp(page, '#act');
   await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.lk-actcard')).toHaveCount(3);
+  await expect(page.getByRole('heading', { name: 'Create a secret' })).toBeVisible();
+
+  // A B4 section anchor selects the third card and opens member tools.
+  await gotoApp(page, '#b4-keyfile');
+  await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.lk-actcard', { hasText: 'Approve · Veto · Re-seal' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Key file — your decryption key' })).toBeVisible();
+  await expect(page.locator('#b4-keyfile')).toBeInViewport();
 
   // A section anchor opens the view holding the section and scrolls to it.
   await gotoApp(page, '#wallet');
@@ -124,28 +144,28 @@ test('arrow keys move between sidebar items', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('the summary rail shows the same live counts as the Vault view', async ({ page }) => {
+test('the summary card shows the same live counts as the Vault view', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoApp(page);
   // The live vault read is 11+ sequential eth_calls — give it a minute.
-  await expect(page.locator('.lk-shell__rail-rows')).toContainText('Requests on chain', { timeout: 60_000 });
-  const rail = await page.locator('.lk-shell__rail-rows').evaluate((el) => {
-    const get = (label: string) => {
-      const row = [...el.querySelectorAll('div')].find((d) => d.querySelector('dt')?.textContent?.trim() === label);
-      return Number(row?.querySelector('dd')?.textContent?.trim() ?? NaN);
-    };
-    return { total: get('Requests on chain'), pending: get('Pending'), delay: get('In delay'), released: get('Released'), vetoed: get('Vetoed') };
+  await expect(page.locator('.lk-sumcard__stats')).toContainText('Requests on chain', { timeout: 60_000 });
+  const card = await page.locator('.lk-sumcard').evaluate((el) => {
+    const stats = [...el.querySelectorAll('.lk-sumcard__stat')].map((s) => Number(s.querySelector('b')?.textContent?.trim() ?? NaN));
+    const foot = el.querySelector('.lk-sumcard__foot')?.textContent ?? '';
+    const get = (label: string) => Number(foot.match(new RegExp(`${label} (\\d+)`))?.[1] ?? NaN);
+    return { total: stats[0], pending: stats[1], actionable: stats[2], delay: get('In delay'), released: get('Released'), vetoed: get('Vetoed') };
   });
-  expect(rail.total, `rail: ${JSON.stringify(rail)}`).toBeGreaterThan(0);
-  expect(rail.total).toBe(rail.pending + rail.delay + rail.released + rail.vetoed);
-  // The Vault view's own counts agree with the rail — one live read, two presentations.
+  expect(card.total, `card: ${JSON.stringify(card)}`).toBeGreaterThan(0);
+  expect(card.total).toBe(card.pending + card.delay + card.released + card.vetoed);
+  expect(card.pending).toBeGreaterThanOrEqual(card.actionable);
+  // The Vault view's own counts agree with the card — one live read, two presentations.
   await page.getByRole('tab', { name: 'Vault' }).click();
   await expect(page.locator('#live-vault')).toContainText('requests on chain', { timeout: 60_000 });
   const vaultTotal = await page.locator('#live-vault .lk-facts__row').evaluateAll((rows) => {
     const row = rows.find((r) => r.querySelector('.lk-facts__label')?.textContent?.trim() === 'Requests');
     return Number(row?.querySelector('.lk-facts__value')?.textContent?.match(/\d+/)?.[0] ?? NaN);
   });
-  expect(vaultTotal).toBe(rail.total);
+  expect(vaultTotal).toBe(card.total);
 });
 
 test('primary actions work: Overview connects, Proof opens the explorer', async ({ page }) => {
@@ -184,11 +204,11 @@ test('mobile: bottom nav switches views, no hamburger, no horizontal overflow', 
   expect(errors).toEqual([]);
 });
 
-test('tablet 820: sidebar visible, rail hidden, document never scrolls', async ({ page }) => {
+test('tablet 820: sidebar visible, no second sidebar, document never scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 900 });
   await gotoApp(page);
   await expect(page.locator('.lk-shell__side')).toBeVisible();
-  await expect(page.locator('.lk-shell__rail')).toBeHidden();
+  await expect(page.locator('.lk-shell__rail')).toHaveCount(0);
   await expect(page.locator('.lk-shell__mobilebar')).toBeHidden();
   const doc = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: window.innerHeight, sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
   expect(doc.sh).toBe(doc.ih);
@@ -196,46 +216,68 @@ test('tablet 820: sidebar visible, rail hidden, document never scrolls', async (
 });
 
 test('panel text passes WCAG contrast on the dark shell (paper-on-paper regression)', async ({ page }) => {
+  // Round 2 shipped light panels with paper text — headings, fact values
+  // and table cells rendered paper-on-paper and vanished. Round 3 makes
+  // every panel dark, so the same selectors must now pass on dark grounds.
+  // Caught by the live screenshots, 30 Nov 2026.
+  const ratiosFor = async (selectors: ReadonlyArray<readonly [string, string]>) =>
+    page.evaluate((sels) => {
+      const lum = (rgb: string) => {
+        const m = rgb.match(/[\d.]+/g)!.map(Number);
+        const f = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]);
+      };
+      const ratio = (fg: string, bg: string) => {
+        const l1 = lum(fg), l2 = lum(bg);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+      const bgOf = (el: Element) => {
+        let n: Element | null = el;
+        while (n) {
+          const bg = getComputedStyle(n).backgroundColor;
+          if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg;
+          n = n.parentElement;
+        }
+        return 'rgb(255, 255, 255)';
+      };
+      const out: Record<string, number> = {};
+      for (const [name, sel] of sels) {
+        const el = document.querySelector(sel);
+        if (!el) { out[name] = -1; continue; }
+        out[name] = Math.round(ratio(getComputedStyle(el).color, bgOf(el)) * 10) / 10;
+      }
+      return out;
+    }, selectors);
+  const check = (ratios: Record<string, number>) => {
+    for (const [name, r] of Object.entries(ratios)) {
+      expect(r, `${name} contrast ${r}`).toBeGreaterThanOrEqual(4.5);
+    }
+  };
+
   await gotoApp(page, '#vault');
   await expect(page.locator('#live-vault')).toContainText('requests on chain', { timeout: 60_000 });
-  // The shell sets paper text on a dark ground; the light panels must reset
-  // it to ink, or headings, fact values and table cells render
-  // paper-on-paper and vanish. Caught by the live screenshots, 30 Nov 2026.
-  const ratios = await page.evaluate(() => {
-    const lum = (rgb: string) => {
-      const m = rgb.match(/[\d.]+/g)!.map(Number);
-      const f = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
-      return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]);
-    };
-    const ratio = (fg: string, bg: string) => {
-      const l1 = lum(fg), l2 = lum(bg);
-      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-    };
-    const bgOf = (el: Element) => {
-      let n: Element | null = el;
-      while (n) {
-        const bg = getComputedStyle(n).backgroundColor;
-        if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg;
-        n = n.parentElement;
-      }
-      return 'rgb(255, 255, 255)';
-    };
-    const out: Record<string, number> = {};
-    for (const [name, sel] of [
-      ['panel h2', '#live-vault h2'],
-      ['fact value', '#live-vault .lk-facts__value'],
-      ['panel lead', '#wallet .lk-panel__lead'],
-      ['table cell', '#live-vault .lk-table td'],
-    ] as const) {
-      const el = document.querySelector(sel);
-      if (!el) { out[name] = -1; continue; }
-      out[name] = Math.round(ratio(getComputedStyle(el).color, bgOf(el)) * 10) / 10;
-    }
-    return out;
-  });
-  for (const [name, r] of Object.entries(ratios)) {
-    expect(r, `${name} contrast ${r}`).toBeGreaterThanOrEqual(4.5);
-  }
+  check(await ratiosFor([
+    ['panel h2', '#live-vault h2'],
+    ['fact value', '#live-vault .lk-facts__value'],
+    ['panel lead', '#wallet .lk-panel__lead'],
+    ['table cell', '#live-vault .lk-table td'],
+  ]));
+
+  // The action deck and the summary card are dark too — same bar.
+  await gotoApp(page, '#act');
+  check(await ratiosFor([
+    ['action card title', '.lk-actcard__title'],
+    ['action card caption', '.lk-actcard__cap'],
+    ['action card meta', '.lk-actcard__meta'],
+    ['create panel lead', '#vault-actions .lk-panel__lead'],
+  ]));
+  await gotoApp(page);
+  await expect(page.locator('.lk-sumcard__stats')).toContainText('Requests on chain', { timeout: 60_000 });
+  check(await ratiosFor([
+    ['summary stat number', '.lk-sumcard__stat b'],
+    ['summary stat label', '.lk-sumcard__stat span'],
+    ['summary foot', '.lk-sumcard__foot'],
+  ]));
 });
 
 test('Detection code identifiers never break mid-token', async ({ page }) => {
@@ -284,4 +326,81 @@ test('Actions form: labels above inputs, fields at least 44px tall', async ({ pa
     expect(h).toBeGreaterThanOrEqual(44);
   }
   await expect(page.getByRole('button', { name: 'Create secret on chain' })).toBeVisible();
+});
+
+test('action cards select: aria-pressed, check badge, form opens below the card', async ({ page }) => {
+  await gotoApp(page, '#act');
+  const cards = page.locator('.lk-actcard');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(cards.nth(2)).toHaveAttribute('aria-pressed', 'false');
+  // The selected card shows its brass check badge; the others do not.
+  await expect(cards.nth(0).locator('.lk-actcard__check')).toBeVisible();
+  await expect(cards.nth(1).locator('.lk-actcard__check')).toBeHidden();
+  // The create form is open below the selected card; the request form is hidden.
+  await expect(page.getByRole('heading', { name: 'Create a secret' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Request a release' })).toBeHidden();
+  // Selecting the second card opens the request form and hides create.
+  await cards.nth(1).click();
+  await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'false');
+  await expect(cards.nth(1).locator('.lk-actcard__check')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Request a release' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create a secret' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Open request on chain' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Release on chain' })).toBeVisible();
+  // Selecting the third card shows the QoreX panel; member tools stay folded.
+  await cards.nth(2).click();
+  await expect(page.getByRole('heading', { name: 'Member card & approvals with QoreX' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Key file — your decryption key' })).toBeHidden();
+  await page.locator('#member-tools > summary').click();
+  await expect(page.getByRole('heading', { name: 'Key file — your decryption key' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Member without QoreX — this browser' })).toBeVisible();
+});
+
+test('no paper card anywhere in the dark shell', async ({ page }) => {
+  // Round 3: the white paper card pasted into the dark shell is gone —
+  // every panel, card and fact row inside .lk-shell is dark.
+  for (const hash of ['', '#vault', '#act', '#proof']) {
+    await gotoApp(page, hash);
+    const paper = await page.evaluate(() => {
+      const bad: string[] = [];
+      const lum = (rgb: string) => {
+        const m = rgb.match(/[\d.]+/g)!.map(Number);
+        const f = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]);
+      };
+      document.querySelectorAll('.lk-shell .lk-panel, .lk-shell .lk-card, .lk-shell .lk-actcard, .lk-shell .lk-sumcard').forEach((el) => {
+        const bg = getComputedStyle(el).backgroundColor;
+        if (bg && lum(bg) > 0.5) bad.push(`${el.className} bg=${bg}`);
+      });
+      return bad;
+    });
+    expect(paper, `paper backgrounds on ${hash || '#overview'}`).toEqual([]);
+  }
+});
+
+test('no long scroll: first paint shows headline + CTA + first panel, columns fold', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Every view's content column stays under ~2,200px (Actions was ~4,100px
+  // in round 2) — the rest folds into collapsibles.
+  for (const [hash, firstPanel] of [
+    ['', '#flow-stepper'],
+    ['#vault', '#wallet'],
+    ['#act', '#vault-actions'],
+    ['#proof', '#walkthrough'],
+  ] as const) {
+    await gotoApp(page, hash);
+    const h = await page.locator('.lk-shell__content').evaluate((el) => el.scrollHeight);
+    expect(h, `${hash || '#overview'} column height`).toBeLessThanOrEqual(2200);
+    // First paint: the view headline, its primary action and the first
+    // panel are all in the viewport without scrolling the column.
+    await expect(page.locator('header.lk-viewhead h1')).toBeInViewport();
+    await expect(page.locator('header.lk-viewhead .lk-viewhead__cta')).toBeInViewport();
+    await expect(page.locator(firstPanel)).toBeInViewport();
+  }
+  // The document itself never scrolls.
+  const doc = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: window.innerHeight }));
+  expect(doc.sh).toBe(doc.ih);
 });

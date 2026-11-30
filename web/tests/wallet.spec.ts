@@ -43,9 +43,19 @@ test('page states its no-keys rule and shows the one-minute judge path', async (
 test('vault actions panel renders and asks to connect first', async ({ page }) => {
   await page.goto('/app');
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await expect(page.getByRole('heading', { name: 'Do something real — create, request, release' })).toBeVisible();
-  await expect(page.getByText('Connect a wallet above to use these actions.')).toBeVisible();
+  // The deck: three dark cards, the create form open below the selected card.
+  const cards = page.locator('.lk-actcard');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Create a secret' })).toBeVisible();
+  // Scoped to the create panel: the same note also renders in the
+  // (hidden) request panel — both panels stay mounted.
+  await expect(page.getByLabel('Create a secret').getByText('Connect a wallet above to use these actions.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create secret on chain' })).toBeVisible();
+  // The request + release forms live under the second card.
+  await cards.nth(1).click();
+  await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Request a release' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open request on chain' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Release on chain' })).toBeVisible();
 });

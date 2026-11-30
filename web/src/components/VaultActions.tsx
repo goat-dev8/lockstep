@@ -1,5 +1,9 @@
 /**
  * Vault actions — create / request / release, from the connected wallet.
+ * Round 3 (30 Nov 2026): a RELAY-style action deck — one numbered step,
+ * three dark selection cards, the form opens inline below the selected
+ * card. All three panels stay mounted (hidden) so a half-filled form
+ * survives switching cards; the tx note/error clears on switch.
  *
  * This is the fix for the outside-user simulation finding F1: the site was
  * a read-only showcase — no stranger could create a vault, open a request
@@ -23,8 +27,9 @@
  *   wallet/chain error in words. Nothing claims to be on chain before the
  *   receipt lands.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { getAddress } from 'ethers';
+import type { ActionId } from './AppTabs';
 import { FactRows, Tag } from './bits';
 import { VAULT } from '../lib/live';
 import type { Eip1193Provider, LiveSecret } from '../lib/wallet';
@@ -44,6 +49,49 @@ function isAddress(v: string): boolean {
   }
 }
 
+/* The three action cards (round 3): icon + title + one-line caption +
+   mono meta, exactly RELAY's Deploy pattern. Selected = brass border +
+   check badge (see .lk-actcard in index.css). */
+const ACTION_CARDS: ReadonlyArray<{ id: ActionId; title: string; cap: string; meta: string; icon: ReactNode }> = [
+  {
+    id: 'create',
+    title: 'Create a secret',
+    cap: 'Seal a secret under 2-of-3 members and a delay.',
+    meta: 'On chain · 2 of 3',
+    icon: (
+      <svg className="lk-actcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="4" y="10" width="16" height="10" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      </svg>
+    ),
+  },
+  {
+    id: 'request',
+    title: 'Request a release',
+    cap: 'Open a release request, then release it after the delay.',
+    meta: 'Expires in 600 blocks',
+    icon: (
+      <svg className="lk-actcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 16V4" />
+        <path d="M6 10l6-6 6 6" />
+        <path d="M4 20h16" />
+      </svg>
+    ),
+  },
+  {
+    id: 'act',
+    title: 'Approve · Veto · Re-seal',
+    cap: 'The QoreX panel — vote on requests with your ML-DSA-87 key.',
+    meta: 'Needs QoreX · PQ',
+    icon: (
+      <svg className="lk-actcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3l7 3v5c0 4.4-2.9 7.7-7 10-4.1-2.3-7-5.6-7-10V6l7-3z" />
+        <path d="M9 12l2 2 4-4" />
+      </svg>
+    ),
+  },
+];
+
 export function VaultActions({
   address,
   provider,
@@ -51,6 +99,9 @@ export function VaultActions({
   chainBlock,
   liveSecrets,
   onAction,
+  action,
+  onSelectAction,
+  b4,
 }: {
   address: string | null;
   provider: Eip1193Provider | null;
@@ -60,6 +111,12 @@ export function VaultActions({
   /** Called with the tx hash when an action lands on chain — the /app flow
       stepper marks step 4 done only on a real tx. */
   onAction?: (txHash: string) => void;
+  /** Which action card is selected — AppPage state, so the view-head
+      "Create a secret" button and section deep links can select a card. */
+  action: ActionId;
+  onSelectAction: (a: ActionId) => void;
+  /** The QoreX / key-file panels (B4Panels) — rendered under the third card. */
+  b4: ReactNode;
 }) {
   const firstSecret = Object.entries(liveSecrets)[0];
   const liveDelay = firstSecret ? firstSecret[1].delayBlocks : 10;
@@ -86,6 +143,14 @@ export function VaultActions({
   const [error, setError] = useState<string | null>(null);
 
   const canSend = !!address && !!provider && onDiana;
+
+  /** Switching cards clears the last tx note/error — they belong to the
+      card that produced them, and the flow stepper keeps the tx. */
+  function selectAction(a: ActionId) {
+    setNote(null);
+    setError(null);
+    onSelectAction(a);
+  }
 
   function prefillFromAddress() {
     if (address) setM1(address);
@@ -180,7 +245,7 @@ export function VaultActions({
         // MAX_EXPIRY_BLOCKS (17280) and fits a human ceremony.
         expiryBlock: chainBlock + delayBlocks + 600,
       });
-      setNote(`Request opened on chain: tx ${txHash} · block ${blockNumber}. Members can now approve it (QoreX panel below) — or veto it once it enters delay.`);
+      setNote(`Request opened on chain: tx ${txHash} · block ${blockNumber}. Members can now approve it (Approve · Veto · Re-seal card) — or veto it once it enters delay.`);
       onAction?.(txHash);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed.');
@@ -216,8 +281,8 @@ export function VaultActions({
     padding: '12px',
     minHeight: 48,
     borderRadius: 8,
-    border: '1px solid var(--lk-line)',
-    background: 'var(--lk-surface)',
+    border: '1px solid var(--lk-field-line)',
+    background: 'var(--lk-field-bg)',
     color: 'inherit',
     width: '100%',
     fontSize: '1rem',
@@ -225,27 +290,63 @@ export function VaultActions({
     boxSizing: 'border-box' as const,
   };
 
-  return (
-    <section className="lk-panel" id="vault-actions" aria-label="Vault actions">
-      <div className="lk-panel__head">
-        <h2>Do something real — create, request, release</h2>
-        <Tag kind="LIVE" title="These buttons send real transactions from your connected wallet to the deployed vault. No key is ever typed into this page." />
-      </div>
-      <p className="lk-panel__lead">Create, request, release — all from this page.</p>
-      <FactRows label="Vault action facts" rows={[
-        { label: 'Broadcast', value: 'Your wallet sends the transaction and pays the gas.' },
-        { label: 'Demo placeholders', value: 'Random hashes make a real on-chain secret you can run end to end — but nobody can decrypt it. A real sealed secret comes from the CLI.' },
-        { label: 'Delay', value: `The live secret’s delay is ${liveDelay} blocks. New secrets default to it.` },
-        { label: 'Approvals', value: 'Approvals, vetoes and re-seals need a member’s ML-DSA-87 signature — in the QoreX panel below.' },
-      ]} />
-      {!canSend && (
-        <p className="lk-small lk-muted" style={{ marginTop: 10 }}>
-          {!address ? 'Connect a wallet above to use these actions.' : !provider ? 'No wallet provider is connected.' : 'Switch the connected wallet to Diana (9800) above first.'}
+  /* The tx note / error, shown in the panel that produced it. */
+  const status = (
+    <>
+      {note && (
+        <p role="status" className="lk-small" style={{ marginTop: 12, wordBreak: 'break-all' }}>
+          {note}{' '}
+          <a href={`${EXPLORER}/tx/${note.split('tx ')[1]?.split(' ')[0] ?? ''}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-link)' }}>
+            Open the tx in the explorer ↗
+          </a>
         </p>
       )}
+      {error && <p role="alert" className="lk-small" style={{ marginTop: 12, color: 'var(--lk-error)' }}>{error}</p>}
+    </>
+  );
 
-      {/* Create a secret */}
-      <h3 style={{ marginTop: 18 }}>1 · Create a secret</h3>
+  return (
+    <section className="lk-actdeck" id="vault-actions" aria-label="Vault actions">
+      <div className="lk-actdeck__step">
+        <span className="lk-actdeck__step-n">01 · ACTION</span>
+        <span className="lk-actdeck__step-label">Choose what to do — the form opens below the card you pick.</span>
+      </div>
+      <div className="lk-actcards" role="group" aria-label="Choose an action">
+        {ACTION_CARDS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className="lk-actcard"
+            aria-pressed={action === c.id}
+            onClick={() => selectAction(c.id)}
+          >
+            <span className="lk-actcard__check" aria-hidden="true">✓</span>
+            {c.icon}
+            <span className="lk-actcard__title">{c.title}</span>
+            <span className="lk-actcard__cap">{c.cap}</span>
+            <span className="lk-actcard__meta">{c.meta}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="lk-actpanel" hidden={action !== 'create'}>
+        <section className="lk-panel" aria-label="Create a secret">
+          <div className="lk-panel__head">
+            <h2>Create a secret</h2>
+            <Tag kind="LIVE" title="These buttons send real transactions from your connected wallet to the deployed vault. No key is ever typed into this page." />
+          </div>
+          <p className="lk-panel__lead">Three members, a quorum and a delay — the vault seals the secret on chain.</p>
+          <FactRows label="Vault action facts" rows={[
+            { label: 'Broadcast', value: 'Your wallet sends the transaction and pays the gas.' },
+            { label: 'Demo placeholders', value: 'Random hashes make a real on-chain secret you can run end to end — but nobody can decrypt it. A real sealed secret comes from the CLI.' },
+            { label: 'Delay', value: `The live secret’s delay is ${liveDelay} blocks. New secrets default to it.` },
+            { label: 'Approvals', value: 'Approvals, vetoes and re-seals need a member’s ML-DSA-87 signature — in the Approve · Veto · Re-seal card.' },
+          ]} />
+          {!canSend && (
+            <p className="lk-small lk-muted" style={{ marginTop: 10 }}>
+              {!address ? 'Connect a wallet above to use these actions.' : !provider ? 'No wallet provider is connected.' : 'Switch the connected wallet to Diana (9800) above first.'}
+            </p>
+          )}
       <div className="lk-form" style={{ marginTop: 8 }}>
         {[['Member 1 address', m1, setM1], ['Member 2 address', m2, setM2], ['Member 3 address', m3, setM3]].map(([label, value, set]) => (
           <label key={label as string} className="lk-field">
@@ -289,9 +390,22 @@ export function VaultActions({
           <span>{busy === 'create' ? 'Creating…' : 'Create secret on chain'}</span>
         </button>
       </div>
+          {status}
+        </section>
+      </div>
 
-      {/* Open a request */}
-      <h3 style={{ marginTop: 22 }}>2 · Open a request</h3>
+      <div className="lk-actpanel" hidden={action !== 'request'}>
+        <section className="lk-panel" aria-label="Open a request">
+          <div className="lk-panel__head">
+            <h2>Request a release</h2>
+            <Tag kind="LIVE" title="These buttons send real transactions from your connected wallet to the deployed vault. No key is ever typed into this page." />
+          </div>
+          <p className="lk-panel__lead">Ask the vault to release a secret — the members vote, the delay passes, then anyone releases it.</p>
+          {!canSend && (
+            <p className="lk-small lk-muted" style={{ marginTop: 10 }}>
+              {!address ? 'Connect a wallet above to use these actions.' : !provider ? 'No wallet provider is connected.' : 'Switch the connected wallet to Diana (9800) above first.'}
+            </p>
+          )}
       <div className="lk-form" style={{ marginTop: 8 }}>
         <label className="lk-field">
           <span className="lk-field__label">Secret id</span>
@@ -322,7 +436,7 @@ export function VaultActions({
       ]} />
 
       {/* Release */}
-      <h3 style={{ marginTop: 22 }}>3 · Release a request</h3>
+      <h3>Release the secret</h3>
       <FactRows label="Release rule" rows={[
         { label: 'Release rule', value: 'Anyone may release — only after the delay and k re-seals. The vault enforces both on chain.' },
       ]} />
@@ -336,15 +450,13 @@ export function VaultActions({
         </button>
       </div>
 
-      {note && (
-        <p role="status" className="lk-small" style={{ marginTop: 12, wordBreak: 'break-all' }}>
-          {note}{' '}
-          <a href={`${EXPLORER}/tx/${note.split('tx ')[1]?.split(' ')[0] ?? ''}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>
-            Open the tx in the explorer ↗
-          </a>
-        </p>
-      )}
-      {error && <p role="alert" className="lk-small" style={{ marginTop: 12, color: 'var(--lk-red)' }}>{error}</p>}
+          {status}
+        </section>
+      </div>
+
+      <div className="lk-actpanel" hidden={action !== 'act'}>
+        {b4}
+      </div>
     </section>
   );
 }
