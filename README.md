@@ -339,6 +339,25 @@ covered by the CLI seal tests, 9/9, re-run above):
 Envelopes are not stored on chain — only their hashes — so envelope size is an off-chain
 storage consideration, not a chain limit.
 
+## Proof — KEM keys registered on chain (LIVE, 30 Nov 2026)
+
+Track condition **"registered recipient keys"**: all three members' ML-KEM-1024 public keys
+are registered in the QoreChain KEM registry (`GET /qorechain/pqc/v1/kem/{address}` →
+`found: true`, `algorithm_id: 2`, `algorithm_name: "mlkem1024"`), so anyone can encrypt to a
+member. QoreX has no KEM screen, so the registrations were broadcast with the SDK local
+signer, signed by each member's own key; the deployer/env seed was never touched. Full
+evidence (tx hashes, pubkey fingerprints, balances, the two live bugs fixed on the way) in
+`docs/EVIDENCE.md`.
+
+| Member | Tx hash | Height |
+|---|---|---|
+| member2 `qor1xcex7…` | `0334C4D3C7CFBC38AA194A9C3E122D51B38D3CF68B54BB55F004FF22E61B9764` | 11009522 |
+| member0 `qor1xwuh0…` | `3576D2085E05998CA3CED26DC958E71FB316DE410B1F7BA0E569F492C5633909` | 11009557 |
+| member1 `qor1mwg7f…` | `3CB5CBFB44BE5D07F301D8F1764D7D8C3BCC020A99F4C214C5ED851FAABD36D8` | 11009564 |
+
+Each tx: `MsgRegisterKEMKey`, code 0, fee 40,000 uqor, paid by the member itself.
+Total spend 120,000 uqor (0.12 QOR); no deployer top-up needed.
+
 ## Honesty table
 
 | Claim | Status |
@@ -349,6 +368,7 @@ storage consideration, not a chain limit.
 | Tests | **LIVE (re-run)** — forge 37/37, CLI 51/51, web 65/65; see table above |
 | QCAI Stage 1 85/100 | **LIVE report + pinned raw JSON** — see "Proof — QCAI"; finding verdicts are first-hand code review, not the auditor's word |
 | QoreSeal envelope sizes | **RECORDED** — offline probe measurements, not re-run this pass |
+| Member KEM keys registered on chain | **LIVE** — all 3 members `found: true` in the KEM registry (ML-KEM-1024), txs `0334C4D3…` / `3576D208…` / `3CB5CBFB…`, 30 Nov 2026; see "Proof — KEM keys" above and `docs/EVIDENCE.md` |
 | Frontend numbers | Every figure on the site is tagged **LIVE / RECORDED / ILLUSTRATION** in the UI; when the chain is unreachable it falls back to a labelled recorded snapshot (`web/src/data/snapshot.json`, captured 29 Nov 2026 21:27 EET, block 10986201) |
 | Native PQ multisig (Option B) | **NOT BUILT — TODO, stated as a limit.** See "Limits" below. No tx, no contract, no claim |
 | Harsh QA, 29 Nov 2026 (VM) | **14/14 FIXED, LIVE** — all 14 Lockstep defects fixed in the round and live on Vercel (fix commits `646c7f3`, `a16735b`, `9d77f1e`, plus the control-surface/audit-trail work in `d7092a6` / `0df0469`). Suites re-run 29 Nov 2026: forge 37/37, web 65/65 (report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29.md`, outside this repo) |
