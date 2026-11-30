@@ -113,17 +113,17 @@ bytecode nor the creation bytecode and was wrong; it is corrected here and in
 
 ## Proof — live requests on the vault
 
-Read live from the chain in this pass (block **10984654**). Counts move as new requests
+Read live from the chain in this pass (block **11004114**). Counts move as new requests
 appear; the baseline below is what `scripts/verify-readme.mjs` enforces as a floor
 (counts may only grow — a decrease would mean a chain rewrite).
 
 | | Count |
 |---|---|
-| Total requests (`nextRequestId`) | **10** |
-| PENDING (collecting approvals) | 3 |
-| DELAY (quorum reached, veto window open) | 2 |
-| RELEASED | 2 |
-| VETOED | 3 |
+| Total requests (`nextRequestId`) | **16** |
+| PENDING (collecting approvals) | 5 |
+| DELAY (quorum reached, veto window open) | 4 |
+| RELEASED | 3 |
+| VETOED | 4 |
 
 | # | Status | Approvals | Reseals | Release block | Expiry block |
 |---|---|---|---|---|---|
@@ -137,11 +137,21 @@ appear; the baseline below is what `scripts/verify-readme.mjs` enforces as a flo
 | 7 | RELEASED | 2 | 2 | 10953050 | 10953140 |
 | 8 | VETOED | 2 | 0 | 10953078 | 10953170 |
 | 9 | DELAY | 2 | 0 | 10953093 | 10953185 |
+| 10 | PENDING | 0 | 0 | — | 10998903 |
+| 11 | PENDING | 0 | 0 | — | 10999602 |
+| 12 | VETOED | 2 | 0 | 11000145 | 11000180 |
+| 13 | DELAY | 2 | 1 | 11000267 | 11000293 |
+| 14 | DELAY | 2 | 0 | 11000962 | 11000988 |
+| 15 | RELEASED | 2 | 2 | 11003612 | 11004166 |
 
-Honest reading: requests **2 and 9 sit in DELAY past their expiry block** — they can never
+Honest reading: requests **2, 9, 13 and 14 sit in DELAY past their expiry block** — they can never
 release now (`_liveRequest` reverts `RequestExpired` for any action on them) and their
 status stays DELAY forever. That is the contract working as designed, not a bug: an
-abandoned request dies by expiry instead of lingering releasable. Requests 0–2 predate
+abandoned request dies by expiry instead of lingering releasable. Requests 10–11 expired
+PENDING (never approved). Requests 13–14 are the two failed full-release attempts: both
+reached DELAY, then the old +110-block expiry (~2.5 min) ran out mid-ceremony — #13 with
+1 re-seal, #14 with 0 — before the re-seals could land. Request 15 is the first full
+release on the fixed +600-block expiry (see below). Requests 0–2 predate
 the documented live-test run; their run attribution was not recorded in the probes, so
 none is claimed here — only the live state above.
 
@@ -216,6 +226,46 @@ and decrypted the payload — `DUMMY-SANDBOX-CREDENTIAL lockstep-demo (DUMMY —
 credential, testnet only)`. Request 8 **VETOED**; `release(8)` reverts `WrongState`
 (expected DELAY, actual VETOED). Request 9 in DELAY after the veto — the secret stays
 usable. No secret, seed, or private key is recorded in this repo.
+
+### Full release #15 — first full path on the fixed +600-block expiry (30 Nov 2026)
+
+Requests #13/#14 failed twice on timing (110-block expiry vs a ~4 min browser
+ceremony). Fix: `web/src/components/VaultActions.tsx`, expiry `+100` → `+600`
+blocks (~14 min, commit `d0cd668`; UI-only, no redeploy; verified live by bundle
+hash `index-DWJL4ttP.js` + `AppPage-BoktroMV.js`). Request #15 opened with
+expiryBlock 11004166 — a 610-block span — and ran open → 2 approvals → 2
+re-seals → release end to end from the live site (VM Chrome, QoreX member
+wallets). Full log: `first-place/round2-qa/logs2/ls-cycle5d.json`.
+
+| Step | Tx hash | Block | Receipt |
+|---|---|---|---|
+| `request` #15 (expiryBlock 11004166) | `0x05fd0f40a2cdb35d762a09baea1e2e392372897056cede209221ddfd813fb19d` | 11003566 | 1 |
+| `approve` #15 m1 (bob) | `0xf41a09677264a22292109181b3526452c25dc1ce9eb0dd91c89e8fdf5580313e` | 11003581 | 1 |
+| `approve` #15 m2 (carol, quorum → DELAY, releaseBlock 11003612) | `0x980c822d7aa75e020cab56d74d49c2edbfbacf2ee959bcd6e3735d2852a9a8a6` | 11003602 | 1 |
+| `resealCommit` #15 m2 | `0x4533e6d74282dcfcb0a842b719fd8ff2d92db257b053aeffd3d4695ce25d3fbd` | 11003622 | 1 |
+| `resealCommit` #15 m1 | `0xbae57554ef91f33ba3fb1465f71235039f16ff22e4b524994e34ebd600d0cf20` | 11003645 | 1 |
+| `release` #15 (after delay + 2 reseals) | `0x2476d2d8f7b2f2b3b012dd2caaf4aadc16cd3815a62e78975d0f944048bcdda5` | 11003660 | 1 |
+
+Final on-chain state (re-read live): request 15 **RELEASED** (approvals 2,
+reseals 2, releaseBlock 11003612, expiryBlock 11004166).
+
+### Pattern C re-run (30 Nov 2026) — funding fixed, full end to end green
+
+The redesign report blocked pattern-c on funding (`spendable balance 34290uqor
+< 40000uqor` fee). Note on the label: the probe's funder is
+`secrets.accounts.member1` (local variable `m0` in `pattern-c-live.mjs`) — the
+34,290 uqor was member1's balance, not member0's (live member0 held 0.862678).
+Member1 was topped up to 1.48179 QOR (txs `8FA33354…` + `DCD28C11…`, then
+`F0A754C3…` + `6E311612…` after a gas spike to 255 gwei stalled the first
+re-run's deploy). Re-run result `probes/npm/pattern-c-rerun-2026-11-30.json`:
+fresh identity `qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx` /
+`0x7FEDD414…` funded 1,000,000 uqor, ML-DSA-87 key registered with PoP,
+throwaway vault `0x5629bcc69645a4652f8863243b56e3781a0898f6` deployed (tx
+`0xea526f90f2405c0367ad58e9b6893a4a75dd1b2a3e2286c845eb2ce2899278e5`, block
+11003969), secret + request #0 created (txs `0x1bf7a845…` block 11003973,
+`0x01c437fd…` block 11003974), and the browser half approved request #0 from
+the live page with the imported key file (tx `0x60e638f02130a8e67ae84ffa03b34c3b6d5be0165ab24e02d685a988a98c2ae9`,
+block 11004094, receipt 1; `approvalCount == 1` re-read live).
 
 ## Proof — tests (re-run in this pass, 29 Nov 2026)
 

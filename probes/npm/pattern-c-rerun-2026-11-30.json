@@ -1,0 +1,478 @@
+{
+  "chain": "qorechain-diana",
+  "evmChainId": 9800,
+  "steps": {
+    "fund": {
+      "skipped": true,
+      "heldUqor": 960000
+    },
+    "register": {
+      "skipped": true,
+      "reason": "already registered"
+    },
+    "pqcStatus": {
+      "registered": true,
+      "algorithmId": 1,
+      "pubkey": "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",
+      "possessionProven": true
+    },
+    "member0Window": {
+      "code": 0,
+      "height": 11003966,
+      "txIndex": 0,
+      "events": [
+        {
+          "type": "pqc_verify",
+          "attributes": [
+            {
+              "key": "address",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr"
+            },
+            {
+              "key": "key_type",
+              "value": "hybrid"
+            },
+            {
+              "key": "algorithm_id",
+              "value": "dilithium5"
+            },
+            {
+              "key": "hybrid_mode",
+              "value": "required"
+            },
+            {
+              "key": "status",
+              "value": "algorithm_active"
+            }
+          ]
+        },
+        {
+          "type": "pqc_hybrid_verify",
+          "attributes": [
+            {
+              "key": "address",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr"
+            },
+            {
+              "key": "algorithm_id",
+              "value": "dilithium5"
+            },
+            {
+              "key": "status",
+              "value": "verified"
+            }
+          ]
+        },
+        {
+          "type": "ai_anomaly_check",
+          "attributes": [
+            {
+              "key": "score_millionths",
+              "value": "0"
+            },
+            {
+              "key": "action",
+              "value": "allow"
+            },
+            {
+              "key": "is_anomalous",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "coin_spent",
+          "attributes": [
+            {
+              "key": "spender",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr"
+            },
+            {
+              "key": "amount",
+              "value": "40000uqor"
+            }
+          ]
+        },
+        {
+          "type": "coin_received",
+          "attributes": [
+            {
+              "key": "receiver",
+              "value": "qor17xpfvakm2amg962yls6f84z3kell8c5lyj5r7l"
+            },
+            {
+              "key": "amount",
+              "value": "40000uqor"
+            }
+          ]
+        },
+        {
+          "type": "transfer",
+          "attributes": [
+            {
+              "key": "recipient",
+              "value": "qor17xpfvakm2amg962yls6f84z3kell8c5lyj5r7l"
+            },
+            {
+              "key": "sender",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr"
+            },
+            {
+              "key": "amount",
+              "value": "40000uqor"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "attributes": [
+            {
+              "key": "sender",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr"
+            }
+          ]
+        },
+        {
+          "type": "tx",
+          "attributes": [
+            {
+              "key": "fee",
+              "value": "40000uqor"
+            },
+            {
+              "key": "fee_payer",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr"
+            }
+          ]
+        },
+        {
+          "type": "tx",
+          "attributes": [
+            {
+              "key": "acc_seq",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr/99"
+            }
+          ]
+        },
+        {
+          "type": "tx",
+          "attributes": [
+            {
+              "key": "signature",
+              "value": "N0hX7E97RCXVarA04xgpsD7wfVRXCQvGFO9RPLB1/sBTRap5y4d6c/rOCDA10inSUoBoY8peW1VIZMhodmdTlA=="
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "attributes": [
+            {
+              "key": "action",
+              "value": "/qorechain.pqc.v1.MsgOpenEVMWindow"
+            },
+            {
+              "key": "sender",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr"
+            },
+            {
+              "key": "module",
+              "value": "pqc"
+            },
+            {
+              "key": "msg_index",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "type": "pqc_evm_window_opened",
+          "attributes": [
+            {
+              "key": "address",
+              "value": "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr"
+            },
+            {
+              "key": "expiry_height",
+              "value": "11011166"
+            },
+            {
+              "key": "max_txs",
+              "value": "50"
+            },
+            {
+              "key": "max_value",
+              "value": "1000000000000"
+            },
+            {
+              "key": "msg_index",
+              "value": "0"
+            }
+          ]
+        }
+      ],
+      "rawLog": "",
+      "transactionHash": "E1D7C3AFEE88FEFC6A873F1B2D2D7C2971E3756F9401C6AF04C7150D25DFCA73",
+      "msgResponses": [
+        {
+          "typeUrl": "/qorechain.pqc.v1.MsgOpenEVMWindowResponse",
+          "value": {
+            "0": 8,
+            "1": 222,
+            "2": 136,
+            "3": 160,
+            "4": 5
+          }
+        }
+      ],
+      "gasUsed": "186946",
+      "gasWanted": "400000"
+    },
+    "freshWindow": {
+      "code": 0,
+      "height": 11003971,
+      "txIndex": 0,
+      "events": [
+        {
+          "type": "pqc_verify",
+          "attributes": [
+            {
+              "key": "address",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx"
+            },
+            {
+              "key": "key_type",
+              "value": "hybrid"
+            },
+            {
+              "key": "algorithm_id",
+              "value": "dilithium5"
+            },
+            {
+              "key": "hybrid_mode",
+              "value": "required"
+            },
+            {
+              "key": "status",
+              "value": "algorithm_active"
+            }
+          ]
+        },
+        {
+          "type": "pqc_hybrid_verify",
+          "attributes": [
+            {
+              "key": "address",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx"
+            },
+            {
+              "key": "algorithm_id",
+              "value": "dilithium5"
+            },
+            {
+              "key": "status",
+              "value": "verified"
+            }
+          ]
+        },
+        {
+          "type": "ai_anomaly_check",
+          "attributes": [
+            {
+              "key": "score_millionths",
+              "value": "0"
+            },
+            {
+              "key": "action",
+              "value": "allow"
+            },
+            {
+              "key": "is_anomalous",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "coin_spent",
+          "attributes": [
+            {
+              "key": "spender",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx"
+            },
+            {
+              "key": "amount",
+              "value": "40000uqor"
+            }
+          ]
+        },
+        {
+          "type": "coin_received",
+          "attributes": [
+            {
+              "key": "receiver",
+              "value": "qor17xpfvakm2amg962yls6f84z3kell8c5lyj5r7l"
+            },
+            {
+              "key": "amount",
+              "value": "40000uqor"
+            }
+          ]
+        },
+        {
+          "type": "transfer",
+          "attributes": [
+            {
+              "key": "recipient",
+              "value": "qor17xpfvakm2amg962yls6f84z3kell8c5lyj5r7l"
+            },
+            {
+              "key": "sender",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx"
+            },
+            {
+              "key": "amount",
+              "value": "40000uqor"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "attributes": [
+            {
+              "key": "sender",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx"
+            }
+          ]
+        },
+        {
+          "type": "tx",
+          "attributes": [
+            {
+              "key": "fee",
+              "value": "40000uqor"
+            },
+            {
+              "key": "fee_payer",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx"
+            }
+          ]
+        },
+        {
+          "type": "tx",
+          "attributes": [
+            {
+              "key": "acc_seq",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx/1"
+            }
+          ]
+        },
+        {
+          "type": "tx",
+          "attributes": [
+            {
+              "key": "signature",
+              "value": "F88l9ckPiP7fjyVidZNUsGqHReDQRr9cX6YtVYiLNxMLMZzXuGglHfTc1YvaYoyriVD1oj7YBlP8cLu5MSRuAw=="
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "attributes": [
+            {
+              "key": "action",
+              "value": "/qorechain.pqc.v1.MsgOpenEVMWindow"
+            },
+            {
+              "key": "sender",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx"
+            },
+            {
+              "key": "module",
+              "value": "pqc"
+            },
+            {
+              "key": "msg_index",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "type": "pqc_evm_window_opened",
+          "attributes": [
+            {
+              "key": "address",
+              "value": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx"
+            },
+            {
+              "key": "expiry_height",
+              "value": "11011171"
+            },
+            {
+              "key": "max_txs",
+              "value": "50"
+            },
+            {
+              "key": "max_value",
+              "value": "1000000000000"
+            },
+            {
+              "key": "msg_index",
+              "value": "0"
+            }
+          ]
+        }
+      ],
+      "rawLog": "",
+      "transactionHash": "CADEE8E2F5E9272BABFD2D940CF7C17A65FDC3453CD2AAB7C12AD2C74C075EFB",
+      "msgResponses": [
+        {
+          "typeUrl": "/qorechain.pqc.v1.MsgOpenEVMWindowResponse",
+          "value": {
+            "0": 8,
+            "1": 227,
+            "2": 136,
+            "3": 160,
+            "4": 5
+          }
+        }
+      ],
+      "gasUsed": "186946",
+      "gasWanted": "400000"
+    },
+    "createSecret": {
+      "hash": "0x1bf7a845de1f10fa5eb951e681544d97a2857b1b95f35c338d8ab000ce69c7cd",
+      "blockNumber": "11003973",
+      "gasUsed": "750000",
+      "secretId": "0x74125a3be4e543b5be24b83beae7ae888647ed49cf90b4dd909bb3ac7611a307",
+      "members": [
+        "0x33B977CA5cAb003Fada974Ef2fa2bB8aa0702dE2",
+        "0xDb91e4D9A3A8dC33Bd757717f4ed23baDEABD804",
+        "0x7FEDD4142a9e7415aA6eFe5cC026DfC8D7507e15"
+      ]
+    },
+    "request": {
+      "hash": "0x01c437fdf123ed8d397e60bd897f6c443ae0965e2e7865dadf1bbeb2cab4bdf2",
+      "blockNumber": "11003974",
+      "gasUsed": "500000",
+      "requestId": 0,
+      "requester": "0x7FEDD4142a9e7415aA6eFe5cC026DfC8D7507e15"
+    }
+  },
+  "fresh": {
+    "cosmos": "qor10lkag9p2ne6pt2nwlewvqfklert4qls42dp8xx",
+    "evm": "0x7FEDD4142a9e7415aA6eFe5cC026DfC8D7507e15",
+    "kemPubkeyHash": "0xba1f4ebd1f8d111290dca282b0c0c799d5f879ed635bc615a7b37175704e04e5"
+  },
+  "testVault": {
+    "address": "0x5629bcc69645a4652f8863243b56e3781a0898f6",
+    "deployTx": "0xea526f90f2405c0367ad58e9b6893a4a75dd1b2a3e2286c845eb2ce2899278e5",
+    "blockNumber": "11003969"
+  },
+  "secretId": "0x74125a3be4e543b5be24b83beae7ae888647ed49cf90b4dd909bb3ac7611a307",
+  "requestId": 0,
+  "memberIdx": 2,
+  "members": [
+    "0x33B977CA5cAb003Fada974Ef2fa2bB8aa0702dE2",
+    "0xDb91e4D9A3A8dC33Bd757717f4ed23baDEABD804",
+    "0x7FEDD4142a9e7415aA6eFe5cC026DfC8D7507e15"
+  ]
+}
