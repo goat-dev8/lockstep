@@ -213,6 +213,32 @@ async function main() {
       : fail(`live-2 ciphertextHash ${s[4]} != ${CIPHERTEXT_HASH}`);
   } catch (e) { fail(`live-2 secret read failed: ${e.message}`); }
 
+  // 5c. Member KEM keys registered on chain (track condition "registered
+  //      recipient keys", 30 Nov 2026) — REST registry + tx receipts.
+  const KEM = [
+    { member: "member2", addr: "qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp", tx: "0334C4D3C7CFBC38AA194A9C3E122D51B38D3CF68B54BB55F004FF22E61B9764", height: 11009522 },
+    { member: "member0", addr: "qor1xwuh0jju4vqrltdfwnhjlg4m32s8qt0z99g4yr", tx: "3576D2085E05998CA3CED26DC958E71FB316DE410B1F7BA0E569F492C5633909", height: 11009557 },
+    { member: "member1", addr: "qor1mwg7fkdr4rwr80t4wutlfmfrht02hkqyezsszr", tx: "3CB5CBFB44BE5D07F301D8F1764D7D8C3BCC020A99F4C214C5ED851FAABD36D8", height: 11009564 },
+  ];
+  for (const k of KEM) {
+    try {
+      const r = await fetch(`https://api-testnet.qore.host/qorechain/pqc/v1/kem/${k.addr}`);
+      const j = await r.json();
+      const alg = j.key?.algorithm_name ?? j.algorithm_name;
+      j.found === true && alg === "mlkem1024"
+        ? ok(`KEM ${k.member} registered (mlkem1024)`)
+        : fail(`KEM ${k.member} registry: found=${j.found} alg=${alg}`);
+    } catch (e) { fail(`KEM ${k.member} registry read failed: ${e.message}`); }
+    try {
+      const r = await fetch(`https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/${k.tx}`);
+      const j = await r.json();
+      const tr = j.tx_response;
+      Number(tr?.code) === 0 && Number(tr?.height) === k.height
+        ? ok(`KEM ${k.member} tx ${k.tx.slice(0, 10)}… code 0 height ${k.height}`)
+        : fail(`KEM ${k.member} tx: code=${tr?.code} height=${tr?.height} (want 0 / ${k.height})`);
+    } catch (e) { fail(`KEM ${k.member} tx read failed: ${e.message}`); }
+  }
+
   // 6. Links + QCAI pin
   for (const url of LINKS) {
     try {

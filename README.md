@@ -6,8 +6,8 @@ Lockstep is an entry for the QoreChain Developer Fest "Build Before Q-Day" (**En
 Testnet only: `qorechain-diana`, EVM chain id **9800**. No mainnet anywhere in this repo — no
 mainnet claim, no mainnet address, no mainnet transaction.
 
-> **Last verified: 29 Nov 2026, 21:44 EET** — `node scripts/verify-readme.mjs`:
-> **72/72 checks passed** (Diana block 10986871 at run time). Every number below was
+> **Last verified: 30 Nov 2026** — `node scripts/verify-readme.mjs`:
+> **88/88 checks passed** (Diana block 11010772 at run time). Every number below was
 > **RECORDED** (from a committed probe file) or **ILLUSTRATION** (a walkthrough, not a
 > measurement). Re-run the check any time with:
 >
@@ -113,7 +113,7 @@ bytecode nor the creation bytecode and was wrong; it is corrected here and in
 
 ## Proof — live requests on the vault
 
-Read live from the chain in this pass (block **11004114**). Counts move as new requests
+Read live from the chain in this pass (block **11010772**). Counts move as new requests
 appear; the baseline below is what `scripts/verify-readme.mjs` enforces as a floor
 (counts may only grow — a decrease would mean a chain rewrite).
 
@@ -267,18 +267,19 @@ throwaway vault `0x5629bcc69645a4652f8863243b56e3781a0898f6` deployed (tx
 the live page with the imported key file (tx `0x60e638f02130a8e67ae84ffa03b34c3b6d5be0165ab24e02d685a988a98c2ae9`,
 block 11004094, receipt 1; `approvalCount == 1` re-read live).
 
-## Proof — tests (re-run in this pass, 29 Nov 2026)
+## Proof — tests (re-run in this pass, 30 Nov 2026)
 
 | Suite | Result | Command |
 |---|---|---|
 | Foundry contract tests | **37/37 pass** (76.9 s; real ML-DSA-87 signatures via fixtures; mock precompile accepts only triples recorded from a real signature) | `cd contracts && forge test` |
 | CLI tests | **51/51 pass** (390 s; chain-abi 13/13, signatures 12/12, Shamir 6/6, QoreSeal 9/9, CLI end-to-end 8/8, Diana live read-only 3/3) | `cd cli && npm test` |
-| Web tests | **65/65 pass** (44 s; wallet 36/36, keyfile 10/10, vaultEvents 7/7, browserWallet 10/10, snapshot 2/2) | `cd web && npm test` |
+| Web tests | **82/82 pass** (7 files) | `cd web && npm test` |
 | Web build | **Pass** — `tsc -b && vite build`, built in 5m 25s from HEAD `ba9e236` | `cd web && npm run build` |
 
 Earlier figures you may see elsewhere in the repo are stale, not wrong at the time:
 `probes/PROBES.md` says Foundry 26/26 (that was the suite before the B4 card tests were
-added); the previous README said web 56/56 (the wallet suite has grown to 36). The table
+added); the previous README said web 56/56, then 65/65 (the wallet suite has grown, and
+the dashboard tab work added `AppTabs` + `flow` tests). The table
 above is the current count, executed in this pass.
 
 ## Proof — QCAI Stage 1 audit
@@ -365,7 +366,7 @@ Total spend 120,000 uqor (0.12 QOR); no deployer top-up needed.
 | Contract deployed on Diana | **LIVE** — see "Proof — deployment" above (9,179 bytes, byte-identical) |
 | Live approve / veto / release txs | **LIVE** — 42 receipts re-checked in this pass (23 live-test + 17 CLI live-2 + 2 deploys); tables above |
 | Request 7 released, dummy payload decrypted | **LIVE** — release tx `0x31b9c069…`, block 10953057; payload is the DUMMY sandbox credential |
-| Tests | **LIVE (re-run)** — forge 37/37, CLI 51/51, web 65/65; see table above |
+| Tests | **LIVE (re-run)** — forge 37/37, CLI 51/51, web 82/82; see table above |
 | QCAI Stage 1 85/100 | **LIVE report + pinned raw JSON** — see "Proof — QCAI"; finding verdicts are first-hand code review, not the auditor's word |
 | QoreSeal envelope sizes | **RECORDED** — offline probe measurements, not re-run this pass |
 | Member KEM keys registered on chain | **LIVE** — all 3 members `found: true` in the KEM registry (ML-KEM-1024), txs `0334C4D3…` / `3576D208…` / `3CB5CBFB…`, 30 Nov 2026; see "Proof — KEM keys" above and `docs/EVIDENCE.md` |
@@ -425,9 +426,10 @@ Captured 30 Nov 2026 ~03:37 EET from the **live site**
 nothing sent. Each tile is one real 1440×900 viewport, tightly cropped, no
 full-page shots. The Diana block height reads LIVE from evm-testnet on every
 shot (11,001,415 on the landing hero, 11,001,425–11,001,488 across the `/app`
-tiles, advancing between shots), and the vault counts are live chain state:
-15 requests — 5 pending, 4 in delay, 2 released, 4 vetoed — quorum 2 of 3,
-delay 10 blocks. The landing's vault facts are a recorded snapshot from
+tiles, advancing between shots), and the vault counts are live chain state
+at capture: 15 requests — 5 pending, 4 in delay, 2 released, 4 vetoed —
+quorum 2 of 3, delay 10 blocks. Live counts are now 16 requests — 5 pending,
+4 in delay, 3 released, 4 vetoed (request 15 released after capture). The landing's vault facts are a recorded snapshot from
 29 Nov 2026 (labelled on the page); only the block height updates live there.
 The `/app` tiles show the redesigned dashboard (sidebar shell, live vault
 summary) as it is live now. Re-capture: adapt `web/shot-live.mjs` to
