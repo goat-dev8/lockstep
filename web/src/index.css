@@ -623,13 +623,13 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 /* ---- /app full redesign (30 Nov 2026): RELAY-model app shell ----
    The dashboard IS the page now: no site header, no hero, no footer
    inside /app. Full-height dark vault room (#16130e) + copper/brass —
-   RELAY's layout, Lockstep's identity (NOT lime). The document never
-   scrolls: the shell is 100dvh and only the content column scrolls,
-   and only when a view is taller than the viewport. Sidebar left ONLY —
-   the right summary rail is gone (round 3); the summary is a dark card
-   in the content. Bottom nav on phones. Panels stay mounted and are
-   only hidden, so wallet input and action forms keep their state
-   across switches. */
+   RELAY's layout, Lockstep's identity (NOT lime). Round 4: ONE clean
+   document scroll — the shell is height:auto and no column scrolls
+   internally (see the round-4 block at the end of this file).
+   Sidebar left ONLY — the right summary rail is gone (round 3); the
+   summary is a dark card in the content. Bottom nav on phones. Panels
+   stay mounted and are only hidden, so wallet input and action forms
+   keep their state across switches. */
 .lk-shell {
   height: 100dvh;
   display: grid;
@@ -658,8 +658,6 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-shell__dial { width: 64px; height: 64px; flex: none; }
 .lk-shell__status-text { min-width: 0; }
 .lk-shell__status-title { display: flex; align-items: center; gap: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #e9dcb8; }
-.lk-shell__status-line { margin-top: 6px; font-size: 0.95rem; line-height: 1.45; color: #b8b09c; overflow-wrap: anywhere; }
-.lk-shell__status-line b { color: var(--lk-paper); }
 .lk-shell__group { font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #8a8371; padding: 14px 12px 8px; }
 .lk-shell__side [role="tab"] { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 56px; padding: 12px 14px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: #cfc8b8; font: inherit; text-align: left; cursor: pointer; }
 .lk-shell__side [role="tab"]:hover { background: var(--lk-dark-2); color: var(--lk-paper); }
@@ -705,11 +703,10 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
 .lk-shell .lk-app__duo { grid-template-columns: minmax(0, 1fr); }
 .lk-shell .lk-flowpanel { margin-top: 0; }
 /* Tighten the shell's vertical rhythm so each view's first paint shows
-   the headline, the primary action and the first panel with as little
-   column scroll as possible. (The document itself never scrolls; the
-   column still scrolls for the data-dense views — a 15-row live table
-   and three action forms cannot fit one viewport without cutting real
-   content, and cutting real content is not an option.) */
+   the headline, the primary action and the first panel. Round 4: the
+   document scrolls (one clean scroll, no inner columns) — a 15-row
+   live table and three action forms cannot fit one viewport without
+   cutting real content, and cutting real content is not an option. */
 .lk-shell .lk-viewhead__title { font-size: clamp(2.2rem, 4vw, 3rem); }
 .lk-shell .lk-viewhead__action { margin-top: 14px; }
 .lk-shell .lk-viewhead__sandbox { margin-top: 10px; }
@@ -998,3 +995,110 @@ button.lk-fold__summary { width: 100%; background: none; border: 0; font: inheri
 .lk-shell .lk-flow__detail { color: #b8b09c; }
 .lk-shell .lk-skel { background: #33302a; }
 .lk-shell .lk-walkthrough__summary::after { color: var(--lk-brass-soft); }
+
+/* ---- /app redesign round 4 (30 Nov 2026): the user rejected round 3
+   at 05:28 EET — sidebar still ugly, tabs and button shapes ugly, scroll
+   broken. This block supersedes the round-3 scroll model and the
+   sidebar/nav/button styling. Decision (task option a): ONE clean
+   document scroll, NO inner scrolling columns ever. The shell is
+   height:auto (min 100dvh); the sidebar is sticky; the topbar is
+   sticky; the content column, the sidebar and the live table wrap never
+   scroll internally — anything taller than the viewport is reached by
+   scrolling the document, so nothing is ever clipped from below. */
+
+.lk-shell { height: auto; min-height: 100dvh; overflow: visible; align-items: start; }
+.lk-shell__side { position: sticky; top: 0; height: 100dvh; overflow: hidden; align-self: start; }
+.lk-shell__main { min-height: 0; }
+.lk-shell__topbar { position: sticky; top: 0; z-index: 30; background: var(--lk-dark); }
+.lk-shell__content { flex: none; overflow: visible; }
+.lk-shell .lk-tablewrap { max-height: none; overflow-y: visible; }
+
+/* Sidebar — tighter vertical rhythm, no dead space. The sticky sidebar
+   has no scroll of its own, so its full height must fit 100dvh: brand,
+   status, 4 tabs, facts, links and foot measure ~860px at 900px tall
+   with room to spare. */
+.lk-shell__side { padding: 16px 14px 12px; }
+.lk-shell__brand { padding-bottom: 8px; }
+.lk-shell__group { padding: 10px 12px 6px; }
+.lk-shell__sitelinks a { padding: 8px 12px; }
+.lk-shell__foot { padding-top: 10px; }
+.lk-shell__side [role="tab"] { min-height: 56px; }
+
+/* Status card, rebuilt: the old "16 requests · Diana block 11,005,935"
+   wrapped across three lines in the 248px column. Now two clean rows —
+   dial + title + one-line mono meta, then one big-number row that
+   never wraps. "Diana · 11,005,935" is 18 chars at 11px mono (~119px)
+   in a ~128px text column, so it fits on one line. */
+.lk-shell__status { display: block; padding: 14px; margin-bottom: 10px; }
+.lk-shell__status-top { display: flex; align-items: center; gap: 12px; }
+.lk-shell__dial { width: 52px; height: 52px; }
+.lk-shell__status-meta { margin-top: 3px; font-family: ui-monospace, Menlo, monospace; font-size: 10px; letter-spacing: 0.02em; color: #b8b09c; white-space: nowrap; }
+.lk-shell__status-meta b { color: var(--lk-paper); }
+.lk-shell__status-big { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #33302a; }
+.lk-shell__status-big b { font-family: "Iowan Old Style", Georgia, serif; font-size: 2rem; font-weight: 700; line-height: 1; color: var(--lk-paper); }
+.lk-shell__status-big span { font-size: 0.95rem; color: #b8b09c; white-space: nowrap; }
+
+/* Vault facts strip — fills the sidebar's dead space with real,
+   always-true vault constants (quorum / delay / chain), the same
+   numbers the Overview summary card shows. */
+.lk-shell__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 2px 2px 10px; }
+.lk-shell__fact { background: var(--lk-dark-2); border: 1px solid #3a3122; border-radius: 10px; padding: 10px 6px; text-align: center; min-width: 0; }
+.lk-shell__fact b { display: block; font-size: 1.1rem; line-height: 1.15; color: var(--lk-paper); white-space: nowrap; }
+.lk-shell__fact span { display: block; font-size: 0.78rem; color: #a89e86; margin-top: 3px; }
+
+/* Tabs, designed as tabs: a bordered number chip, a label + blurb, a
+   chevron that appears on the selected/hovered tab. Selected is NEVER
+   a filled block — a brass hairline on the left edge + a faint brass
+   wash + white text + a brass-filled number chip. Unselected tabs are
+   quiet; hover lifts them 2px toward the content. */
+.lk-shell__side [role="tab"] { min-height: 56px; padding: 10px 12px; transition: background 0.2s var(--lk-ease), border-color 0.2s var(--lk-ease), transform 0.2s var(--lk-ease), color 0.2s var(--lk-ease), box-shadow 0.2s var(--lk-ease); }
+.lk-shell__side [role="tab"]:hover { background: var(--lk-dark-2); border-color: #3a3122; color: var(--lk-paper); transform: translateX(2px); }
+.lk-shell__side [role="tab"][aria-selected="true"] { background: linear-gradient(90deg, rgba(201, 161, 59, 0.16), rgba(201, 161, 59, 0.04)); border-color: rgba(201, 161, 59, 0.35); box-shadow: inset 2px 0 0 #e9dcb8; color: #fff8e6; transform: none; }
+.lk-shell__n { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none; padding-top: 0; font-size: 0.85rem; border: 1px solid #55503f; border-radius: 9px; background: #16130e; }
+.lk-shell__side [role="tab"][aria-selected="true"] .lk-shell__n { background: linear-gradient(180deg, #d9b45a, #c9a13b); border-color: #e9dcb8; color: #16130e; }
+.lk-shell__side [role="tab"]:hover .lk-shell__n { border-color: #8c6a1f; }
+.lk-shell__chev { margin-left: auto; align-self: center; flex: none; font-size: 1.05rem; line-height: 1; color: #e9dcb8; opacity: 0; transform: translateX(-4px); transition: opacity 0.2s var(--lk-ease), transform 0.2s var(--lk-ease); }
+.lk-shell__side [role="tab"][aria-selected="true"] .lk-shell__chev, .lk-shell__side [role="tab"]:hover .lk-shell__chev { opacity: 1; transform: translateX(0); }
+
+/* Primary button, rebuilt for the shell only (the landing keeps its
+   pill): 10px corners, a brass gradient with a top highlight and a
+   drop shadow, a real SVG icon, a hover lift and a pressed sink. The
+   old flat over-round pill is gone. The slide-fill ::before is off —
+   a gradient button does not need a second fill sliding over it. */
+.lk-shell .lk-btn { border-radius: 10px; }
+.lk-shell .lk-btn--primary { background: linear-gradient(180deg, #d9b45a 0%, #c9a13b 55%, #a9832a 100%); color: #16130e; border-color: #e9dcb8; box-shadow: inset 0 1px 0 rgba(255, 248, 230, 0.6), 0 6px 18px rgba(0, 0, 0, 0.35); }
+.lk-shell .lk-btn--primary::before { display: none; }
+.lk-shell .lk-btn--primary:hover { filter: brightness(1.07); transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 248, 230, 0.6), 0 10px 24px rgba(0, 0, 0, 0.4); }
+.lk-shell .lk-btn--primary:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 248, 230, 0.4), 0 3px 10px rgba(0, 0, 0, 0.35); }
+.lk-shell .lk-btn__icon { width: 18px; height: 18px; flex: none; transition: transform 0.2s var(--lk-ease); }
+.lk-shell .lk-btn--primary:hover .lk-btn__icon { transform: translateX(3px); }
+.lk-shell .lk-btn--ghost:hover { transform: translateY(-1px); }
+
+/* Check badge, designed: a brass gradient rounded square (9px) with a
+   hand-drawn SVG check in ink — not a plain gold circle, not a "✓"
+   glyph. */
+.lk-actcard[aria-pressed="true"] { box-shadow: 0 0 0 1px rgba(201, 161, 59, 0.25), 0 8px 24px rgba(0, 0, 0, 0.3); }
+.lk-actcard__check { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(180deg, #d9b45a, #b98f2e); border: 1px solid #e9dcb8; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 248, 230, 0.6); font-size: 0; }
+.lk-actcard__check svg { width: 18px; height: 18px; }
+
+/* Short viewports: the sticky sidebar has no scroll of its own, so at
+   ≤780px tall the facts strip folds away and the rhythm tightens —
+   the brand, nav, links and foot must all stay in view. */
+@media (max-height: 780px) {
+  .lk-shell__side { padding-top: 14px; }
+  .lk-shell__brand { padding-bottom: 8px; }
+  .lk-shell__status { padding: 10px 12px; margin-bottom: 6px; }
+  .lk-shell__status-big { margin-top: 8px; padding-top: 8px; }
+  .lk-shell__facts { display: none; }
+  .lk-shell__side [role="tab"] { min-height: 52px; padding: 8px 12px; }
+  .lk-shell__group { padding: 8px 12px 4px; }
+  .lk-shell__foot { padding-top: 10px; }
+}
+
+/* Phones: the bottom bar is sticky, so it stays reachable while the
+   document scrolls; the selected item is a brass top rule, not a
+   filled block — same language as the sidebar tabs. */
+@media (max-width: 640px) {
+  .lk-shell__mobilebar { position: sticky; bottom: 0; z-index: 30; }
+  .lk-shell__mobilebar button[aria-current="page"] { background: transparent; color: #fff8e6; box-shadow: inset 0 2px 0 #e9dcb8; border-radius: 0 0 10px 10px; }
+}

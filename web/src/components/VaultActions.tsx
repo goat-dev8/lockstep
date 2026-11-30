@@ -320,7 +320,7 @@ export function VaultActions({
             aria-pressed={action === c.id}
             onClick={() => selectAction(c.id)}
           >
-            <span className="lk-actcard__check" aria-hidden="true">✓</span>
+            <span className="lk-actcard__check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
             {c.icon}
             <span className="lk-actcard__title">{c.title}</span>
             <span className="lk-actcard__cap">{c.cap}</span>
@@ -387,7 +387,7 @@ export function VaultActions({
           <span>Fill demo placeholders</span>
         </button>
         <button type="button" className="lk-btn lk-btn--primary" onClick={() => void doCreate()} disabled={!canSend || busy !== null}>
-          <span>{busy === 'create' ? 'Creating…' : 'Create secret on chain'}</span>
+          <span>{busy === 'create' ? 'Creating…' : 'Create secret on chain'}</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
         </button>
       </div>
           {status}
@@ -428,7 +428,7 @@ export function VaultActions({
           <span>Random reason hash</span>
         </button>
         <button type="button" className="lk-btn lk-btn--primary" onClick={() => void doRequest()} disabled={!canSend || busy !== null}>
-          <span>{busy === 'request' ? 'Opening…' : 'Open request on chain'}</span>
+          <span>{busy === 'request' ? 'Opening…' : 'Open request on chain'}</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       </div>
       <FactRows label="Request expiry" rows={[
@@ -446,7 +446,7 @@ export function VaultActions({
           <input type="text" inputMode="numeric" value={releaseId} onChange={(e) => setReleaseId(e.target.value)} placeholder="e.g. 10" aria-label="Request id to release" style={inputStyle} />
         </label>
         <button type="button" className="lk-btn lk-btn--primary" onClick={() => void doRelease()} disabled={!canSend || busy !== null}>
-          <span>{busy === 'release' ? 'Releasing…' : 'Release on chain'}</span>
+          <span>{busy === 'release' ? 'Releasing…' : 'Release on chain'}</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       </div>
 

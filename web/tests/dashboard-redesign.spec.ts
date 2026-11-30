@@ -1,10 +1,14 @@
 /**
  * Dashboard full redesign on /app (30 Nov 2026): RELAY-model app shell.
  * Replaces the rejected sidebar build — no site header, no hero, no
- * footer inside the dashboard; the shell is 100dvh, the document never
- * scrolls, sidebar left ONLY (round 3: the right summary rail is gone —
- * the summary is a dark card in the Overview content), bottom nav on
- * phones. One huge headline + one primary action per view.
+ * footer inside the dashboard; the shell is a dark vault room.
+ * Round 4 (30 Nov 2026): ONE clean document scroll, NO inner scrolling
+ * columns ever — the sidebar is sticky, the topbar is sticky, the
+ * content column and the live table wrap never scroll internally, so
+ * nothing is ever clipped from below. Sidebar left ONLY (round 3: the
+ * right summary rail is gone — the summary is a dark card in the
+ * Overview content), bottom nav on phones. One huge headline + one
+ * primary action per view.
  *
  * - Overview is the default view: flow stepper + proof band visible, the
  *   Vault view's panels hidden (still in the DOM — panels stay mounted so
@@ -34,7 +38,7 @@ async function gotoApp(page: Page, hash = '') {
   await page.waitForSelector('[role="tablist"]', { state: 'attached', timeout: 30_000 });
 }
 
-test('the shell replaces header + hero: no nav, no hero, document never scrolls', async ({ page }) => {
+test('the shell replaces header + hero: no nav, no hero, one document scroll', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoApp(page);
   await expect(page.locator('header.lk-nav, .lk-nav')).toHaveCount(0);
@@ -46,12 +50,56 @@ test('the shell replaces header + hero: no nav, no hero, document never scrolls'
   // summary is a dark card in the Overview content instead.
   await expect(page.locator('.lk-shell__rail')).toHaveCount(0);
   await expect(page.locator('.lk-sumcard')).toBeVisible();
-  // The shell is 100dvh: the document itself is exactly one viewport tall.
-  const doc = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: window.innerHeight, sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
-  expect(doc.sh).toBe(doc.ih);
-  expect(doc.sw).toBe(doc.iw);
-  // …but the content column may scroll when a view is taller than the viewport.
+  // Round 4: ONE clean document scroll, NO inner scrolling columns —
+  // the content column, the sticky sidebar and the table wrap never
+  // overflow vertically, so nothing is clipped from below.
+  const m = await page.evaluate(() => {
+    const at = (sel: string) => {
+      const el = document.querySelector(sel);
+      return el ? el.scrollHeight - el.clientHeight : null;
+    };
+    return {
+      docW: document.documentElement.scrollWidth, iw: window.innerWidth,
+      contentV: at('.lk-shell__content'), sideV: at('.lk-shell__side'), wrapV: at('.lk-shell .lk-tablewrap'),
+    };
+  });
+  expect(m.docW).toBe(m.iw);
+  expect(m.contentV).toBe(0);
+  expect(m.sideV).toBe(0);
   await expect(page.locator('.lk-shell__content')).toBeVisible();
+});
+
+test('sidebar status card: big number + one-line meta, selected tab is a hairline not a block', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoApp(page);
+  await expect(page.locator('.lk-sumcard__stats')).toContainText('Requests on chain', { timeout: 60_000 });
+  // The status meta ("Diana · 11,005,935") is one line, never wrapped:
+  // nowrap + no horizontal overflow inside the card.
+  const meta = await page.locator('.lk-shell__status-meta').evaluate((el) => ({
+    ws: getComputedStyle(el).whiteSpace,
+    over: el.scrollWidth - el.clientWidth,
+    text: el.textContent ?? '',
+  }));
+  expect(meta.ws).toBe('nowrap');
+  expect(meta.over, `status meta overflows: "${meta.text}"`).toBe(0);
+  expect(meta.text).toMatch(/Diana · [\d,]+/);
+  // The big number row shows the live request count on one line.
+  const big = await page.locator('.lk-shell__status-big b').textContent();
+  expect(Number(big?.trim()), `status big number "${big}"`).toBeGreaterThan(0);
+  // The vault facts strip fills the sidebar's dead space with real constants.
+  await expect(page.locator('.lk-shell__fact', { hasText: 'Quorum' })).toContainText('2 of 3');
+  await expect(page.locator('.lk-shell__fact', { hasText: 'Delay blocks' })).toContainText('10');
+  await expect(page.locator('.lk-shell__fact', { hasText: 'Diana chain' })).toContainText('9800');
+  // The selected tab is NOT a filled block: a brass gradient wash +
+  // a 2px inset hairline on the left edge, with a brass number chip.
+  const sel = await page.getByRole('tab', { name: 'Overview' }).evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { bgImage: cs.backgroundImage, boxShadow: cs.boxShadow, bgColor: cs.backgroundColor };
+  });
+  expect(sel.bgImage).toContain('linear-gradient');
+  expect(sel.boxShadow).toContain('inset');
+  expect(sel.boxShadow).toContain('2px');
+  expect(sel.bgColor, 'selected tab must not be a solid fill').toBe('rgba(0, 0, 0, 0)');
 });
 
 test('Overview is the default view and the Vault panels are hidden, not gone', async ({ page }) => {
@@ -204,15 +252,25 @@ test('mobile: bottom nav switches views, no hamburger, no horizontal overflow', 
   expect(errors).toEqual([]);
 });
 
-test('tablet 820: sidebar visible, no second sidebar, document never scrolls', async ({ page }) => {
+test('tablet 820: sidebar visible, no second sidebar, no inner scroll', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 900 });
   await gotoApp(page);
   await expect(page.locator('.lk-shell__side')).toBeVisible();
   await expect(page.locator('.lk-shell__rail')).toHaveCount(0);
   await expect(page.locator('.lk-shell__mobilebar')).toBeHidden();
-  const doc = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: window.innerHeight, sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
-  expect(doc.sh).toBe(doc.ih);
-  expect(doc.sw).toBe(doc.iw);
+  const m = await page.evaluate(() => {
+    const at = (sel: string) => {
+      const el = document.querySelector(sel);
+      return el ? el.scrollHeight - el.clientHeight : null;
+    };
+    return {
+      docW: document.documentElement.scrollWidth, iw: window.innerWidth,
+      contentV: at('.lk-shell__content'), sideV: at('.lk-shell__side'),
+    };
+  });
+  expect(m.docW).toBe(m.iw);
+  expect(m.contentV).toBe(0);
+  expect(m.sideV).toBe(0);
 });
 
 test('panel text passes WCAG contrast on the dark shell (paper-on-paper regression)', async ({ page }) => {
@@ -381,10 +439,12 @@ test('no paper card anywhere in the dark shell', async ({ page }) => {
   }
 });
 
-test('no long scroll: first paint shows headline + CTA + first panel, columns fold', async ({ page }) => {
+test('single document scroll: first paint shows headline + CTA + first panel, nothing clipped', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  // Every view's content column stays under ~2,200px (Actions was ~4,100px
-  // in round 2) — the rest folds into collapsibles.
+  // Round 4: the document scrolls; no column ever scrolls internally.
+  // Every view's content column, sidebar and table wrap have zero
+  // vertical overflow — the "Create a secret" panel can no longer be
+  // cut off at the bottom of an inner column.
   for (const [hash, firstPanel] of [
     ['', '#flow-stepper'],
     ['#vault', '#wallet'],
@@ -392,15 +452,42 @@ test('no long scroll: first paint shows headline + CTA + first panel, columns fo
     ['#proof', '#walkthrough'],
   ] as const) {
     await gotoApp(page, hash);
-    const h = await page.locator('.lk-shell__content').evaluate((el) => el.scrollHeight);
-    expect(h, `${hash || '#overview'} column height`).toBeLessThanOrEqual(2200);
+    const m = await page.evaluate(() => {
+      const at = (sel: string) => {
+        const el = document.querySelector(sel);
+        return el ? el.scrollHeight - el.clientHeight : null;
+      };
+      return {
+        docH: document.documentElement.scrollHeight, ih: window.innerHeight,
+        docW: document.documentElement.scrollWidth, iw: window.innerWidth,
+        contentV: at('.lk-shell__content'), sideV: at('.lk-shell__side'), wrapV: at('.lk-shell .lk-tablewrap'),
+      };
+    });
+    expect(m.docW, `${hash || '#overview'} horizontal overflow`).toBe(m.iw);
+    expect(m.contentV, `${hash || '#overview'} content column overflow`).toBe(0);
+    expect(m.sideV, `${hash || '#overview'} sidebar overflow`).toBe(0);
+    if (m.wrapV !== null) expect(m.wrapV, `${hash || '#overview'} table wrap overflow`).toBe(0);
     // First paint: the view headline, its primary action and the first
-    // panel are all in the viewport without scrolling the column.
+    // panel are all in the viewport without scrolling the document.
     await expect(page.locator('header.lk-viewhead h1')).toBeInViewport();
     await expect(page.locator('header.lk-viewhead .lk-viewhead__cta')).toBeInViewport();
     await expect(page.locator(firstPanel)).toBeInViewport();
   }
-  // The document itself never scrolls.
-  const doc = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: window.innerHeight }));
-  expect(doc.sh).toBe(doc.ih);
+  // The whole Actions form is reachable by scrolling the document to
+  // the bottom — the submit button lands fully in view, not clipped.
+  await gotoApp(page, '#act');
+  await page.getByRole('button', { name: 'Create secret on chain' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Create secret on chain' })).toBeInViewport();
+  const clipped = await page.getByRole('button', { name: 'Create secret on chain' }).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.bottom > window.innerHeight || r.top < 0;
+  });
+  expect(clipped, 'create button clipped by the viewport').toBe(false);
+  // The sidebar foot stays in view at 1440×900: the sticky sidebar
+  // fits the viewport (it has no scroll of its own).
+  const foot = await page.locator('.lk-shell__foot').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, ih: window.innerHeight };
+  });
+  expect(foot.bottom, `sidebar foot bottom ${foot.bottom} vs viewport ${foot.ih}`).toBeLessThanOrEqual(foot.ih);
 });

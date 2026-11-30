@@ -319,9 +319,9 @@ export default function AppPage() {
     if (el && el.offsetParent !== null) el.scrollIntoView({ block: 'start' });
   }, []);
   const scrollToContentTop = useCallback(() => {
-    /* The shell is 100dvh with its own scroll column — the document never
-       scrolls, so "top" means the top of the content column. */
-    contentRef.current?.scrollTo({ top: 0 });
+    /* Round 4: ONE document scroll — "top" is the top of the document.
+       There is no inner scrolling column any more. */
+    window.scrollTo({ top: 0 });
   }, []);
   const applyHash = useCallback((hash: string) => {
     const next = tabForHash(hash);
@@ -458,13 +458,16 @@ export default function AppPage() {
           <span>Lockstep</span>
         </Link>
         <div className="lk-shell__status">
-          <VaultDial className="lk-shell__dial" label="Vault dial — three member keys, two needed to open" />
-          <div className="lk-shell__status-text">
-            <div className="lk-shell__status-title"><span className="lk-dot" aria-hidden /> Vault live</div>
-            <div className="lk-shell__status-line">
-              <b className="lk-nums">{vaultLive.data ? `${vaultLive.data.requestCount} requests` : 'reading the vault…'}</b>
-              {' · '}Diana block <b className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</b>
+          <div className="lk-shell__status-top">
+            <VaultDial className="lk-shell__dial" label="Vault dial — three member keys, two needed to open" />
+            <div className="lk-shell__status-text">
+              <div className="lk-shell__status-title"><span className="lk-dot" aria-hidden /> Vault live</div>
+              <div className="lk-shell__status-meta">Diana · <b className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</b></div>
             </div>
+          </div>
+          <div className="lk-shell__status-big">
+            <b className="lk-nums">{vaultLive.data ? vaultLive.data.requestCount : '…'}</b>
+            <span>{vaultLive.data ? 'requests on chain' : 'reading the vault…'}</span>
           </div>
         </div>
         <div className="lk-shell__group" aria-hidden>Vault</div>
@@ -486,8 +489,14 @@ export default function AppPage() {
                 <span className="lk-shell__label">{t.label}</span>
                 <span className="lk-shell__blurb">{t.blurb}</span>
               </span>
+              <span className="lk-shell__chev" aria-hidden>→</span>
             </button>
           ))}
+        </div>
+        <div className="lk-shell__facts" aria-label="Vault facts">
+          <div className="lk-shell__fact"><b className="lk-nums">{QUORUM.needed} of {QUORUM.members}</b><span>Quorum</span></div>
+          <div className="lk-shell__fact"><b className="lk-nums">{QUORUM.delayBlocks}</b><span>Delay blocks</span></div>
+          <div className="lk-shell__fact"><b className="lk-nums">{DIANA_CHAIN_ID}</b><span>Diana chain</span></div>
         </div>
         <div className="lk-shell__group" aria-hidden>Site</div>
         <div className="lk-shell__sitelinks">
@@ -514,20 +523,20 @@ export default function AppPage() {
             <p className="lk-viewhead__sub">{VIEW_HEAD[activeTab].sub}</p>
             <div className="lk-viewhead__action">
               {activeTab === 'overview' && (address ? (
-                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={() => goToTab('vault')}><span>Open the vault →</span></button>
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={() => goToTab('vault')}><span>Open the vault</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               ) : (
-                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Connect QoreX</span></button>
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Connect QoreX</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               ))}
               {activeTab === 'vault' && (address ? (
-                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={() => goToTab('act')}><span>Do something real →</span></button>
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={() => goToTab('act')}><span>Do something real</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               ) : (
-                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Connect QoreX</span></button>
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Connect QoreX</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               ))}
               {activeTab === 'act' && (
-                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToCreateSecret}><span>Create a secret</span></button>
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToCreateSecret}><span>Create a secret</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg></button>
               )}
               {activeTab === 'proof' && (
-                <a className="lk-btn lk-btn--primary lk-viewhead__cta" href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer"><span>Open the Diana explorer ↗</span></a>
+                <a className="lk-btn lk-btn--primary lk-viewhead__cta" href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer"><span>Open the Diana explorer</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></a>
               )}
             </div>
             {activeTab === 'overview' && (
