@@ -636,24 +636,77 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
    --lk-fill (done steps / 4) and animates with transform only. */
 .lk-flowpanel { margin-top: 28px; }
 
-/* Dashboard tabs (30 Nov 2026): one flow per tab, deep-linkable #anchors.
-   The bar sticks under the fixed nav (66px) so the visitor never scrolls
-   back up to switch flows. Panels stay mounted and are only hidden, so
-   wallet input and action forms keep their state across tab switches. */
-.lk-tabs { position: sticky; top: 66px; z-index: 40; display: flex; gap: 8px; padding: 14px 0 12px; margin-top: 24px; background: var(--lk-paper); border-bottom: 1px solid var(--lk-line); overflow-x: auto; scrollbar-width: none; }
-.lk-tabs::-webkit-scrollbar { display: none; }
-.lk-tabs [role="tab"] { flex: none; min-height: 44px; padding: 10px 20px; border-radius: 999px; border: 1px solid var(--lk-line); background: var(--lk-surface); color: var(--lk-ink); font: inherit; font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
-.lk-tabs [role="tab"]:hover { border-color: var(--lk-brass); }
-.lk-tabs [role="tab"][aria-selected="true"] { background: var(--lk-ink); color: var(--lk-paper); border-color: var(--lk-ink); box-shadow: inset 0 -3px 0 var(--lk-brass); }
-/* All four tabs fit side by side at 390px — no scrolling the bar to
-   reach Proof. */
-@media (max-width: 640px) {
-  .lk-tabs { gap: 6px; }
-  .lk-tabs [role="tab"] { padding: 8px 12px; font-size: 0.9rem; }
+/* Dashboard sidebar (30 Nov 2026): left nav, one flow per section,
+   deep-linkable #anchors. Dark ink panel — the vault room, not a light
+   strip — sticky under the fixed nav. Panels stay mounted and are only
+   hidden, so wallet input and action forms keep their state across
+   switches. On mobile the sidebar is a hamburger drawer. */
+.lk-appshell { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 28px; margin-top: 28px; align-items: start; }
+.lk-appcontent { min-width: 0; }
+.lk-sidebar { position: sticky; top: 88px; background: var(--lk-dark); color: var(--lk-paper); border-radius: 18px; padding: 20px 14px; }
+.lk-sidebar__title { font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--lk-brass-soft); padding: 4px 14px 14px; }
+.lk-sidebar [role="tab"] { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 56px; padding: 12px 14px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: #cfc8b8; font: inherit; text-align: left; cursor: pointer; }
+.lk-sidebar [role="tab"]:hover { background: var(--lk-dark-2); color: var(--lk-paper); }
+.lk-sidebar [role="tab"][aria-selected="true"] { background: var(--lk-brass-deep); color: #fff8e6; box-shadow: inset 3px 0 0 var(--lk-brass-soft); }
+.lk-sidebar__n { font-family: ui-monospace, Menlo, monospace; font-size: 1rem; font-weight: 700; color: var(--lk-brass-soft); padding-top: 2px; flex: none; }
+.lk-sidebar [role="tab"][aria-selected="true"] .lk-sidebar__n { color: #e9dcb8; }
+.lk-sidebar__text { min-width: 0; display: block; }
+.lk-sidebar__label { display: block; font-weight: 700; font-size: 1.05rem; line-height: 1.25; }
+.lk-sidebar__blurb { display: block; font-size: 1rem; line-height: 1.35; color: #8a8371; margin-top: 2px; }
+.lk-sidebar [role="tab"][aria-selected="true"] .lk-sidebar__blurb { color: #e9dcb8; }
+.lk-sidebar__live { border-top: 1px solid #3a3122; margin-top: 14px; padding: 16px 14px 4px; display: grid; gap: 10px; }
+.lk-sidebar__live-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 1rem; color: #b8b09c; }
+.lk-sidebar__live-row b { color: var(--lk-paper); font-size: 1.05rem; }
+.lk-sidebar__vault { color: var(--lk-brass-soft); text-decoration: none; }
+.lk-sidebartoggle { display: none; }
+.lk-sidebar__backdrop { display: none; }
+@media (max-width: 900px) {
+  .lk-appshell { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 16px; }
+  /* Hamburger bar: sticky under the fixed nav, always reachable. */
+  .lk-sidebartoggle { display: flex; align-items: center; gap: 12px; position: sticky; top: 66px; z-index: 40; width: 100%; min-height: 52px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--lk-line); background: var(--lk-dark); color: var(--lk-paper); font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+  .lk-sidebartoggle__bars { display: flex; flex-direction: column; gap: 4px; }
+  .lk-sidebartoggle__bars i { display: block; width: 20px; height: 2px; background: var(--lk-paper); }
+  .lk-sidebartoggle__hint { margin-left: auto; font-size: 0.9rem; font-weight: 600; color: var(--lk-brass-soft); }
+  .lk-sidebar { position: fixed; top: 0; bottom: 0; left: 0; z-index: 70; width: min(320px, 86vw); border-radius: 0; padding: 84px 14px 20px; transform: translateX(-105%); transition: transform 0.3s var(--lk-ease); overflow-y: auto; }
+  .lk-sidebar.is-open { transform: none; }
+  .lk-sidebar__backdrop { display: block; position: fixed; inset: 0; z-index: 65; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(22, 19, 14, 0.6); cursor: pointer; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .lk-sidebar { transition: none; }
+}
+/* Code identifiers never break mid-token: a chip scrolls sideways
+   instead of wrapping (the old Detection row split "rdns
+   network.qore.qorex" across lines). */
+.lk-codechip { display: inline-block; max-width: 100%; overflow-x: auto; white-space: nowrap; vertical-align: bottom; font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; background: #efece4; border: 1px solid var(--lk-line); border-radius: 6px; padding: 2px 8px; scrollbar-width: none; }
+.lk-codechip::-webkit-scrollbar { display: none; }
+/* Actions form: label above the input, 48px fields, full width. */
+.lk-form { display: grid; gap: 14px; max-width: 560px; }
+.lk-field { display: block; }
+.lk-field__label { display: block; font-weight: 600; font-size: 1rem; margin-bottom: 6px; }
+.lk-fieldrow { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 640px) { .lk-fieldrow { grid-template-columns: 1fr; } }
+/* Dashboard body text is never smaller than 16px: the old 14px
+   .lk-small and 13.6px fact labels buried the facts. Tags and pills are
+   status chips, not body text, and keep their small size. */
+.lk-app .lk-small { font-size: 1rem; }
+.lk-app .lk-panel__lead { font-size: 1rem; }
+.lk-app .lk-facts__label { font-size: 1rem; }
+.lk-app .lk-facts__value { font-size: 1rem; }
+.lk-app .lk-card__label { font-size: 1rem; }
+.lk-app .lk-flow__detail { font-size: 1rem; }
+.lk-app .lk-audit { font-size: 1rem; }
+.lk-app .lk-table td { font-size: 1rem; }
+.lk-app .lk-pipeline__stage span { font-size: 1rem; }
+.lk-app .lk-apphero__status { font-size: 1rem; }
+.lk-app .lk-apphero__sandbox { font-size: 1rem; }
+.lk-app .lk-notice { font-size: 1rem; }
+/* In the sidebar layout the content column is narrower: wallet and live
+   vault stack vertically instead of squeezing side by side. */
+.lk-appshell .lk-app__duo { grid-template-columns: minmax(0, 1fr); }
+.lk-appshell .lk-flowpanel { margin-top: 0; }
 .lk-tabpanel[hidden] { display: none; }
-.lk-tabpanel { padding-top: 20px; }
-/* Sections inside a tab scroll clear of the fixed nav + sticky tab bar. */
+.lk-tabpanel { padding-top: 4px; }
+/* Sections inside a panel scroll clear of the fixed nav + sticky toggle. */
 .lk-tabpanel section[id], .lk-tabpanel [id] { scroll-margin-top: 150px; }
 .lk-flow { position: relative; list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .lk-flow__rail { position: absolute; top: 22px; left: 12.5%; right: 12.5%; height: 2px; }

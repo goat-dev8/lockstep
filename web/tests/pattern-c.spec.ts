@@ -81,7 +81,8 @@ test('Pattern C: fresh browser identity registers, cards, and approves live on D
   await expect(page.locator('#b4-pattern-c [role="status"]')).toContainText('Card registered on chain: tx 0x', { timeout: 120_000 });
 
   // 3b. The page approves the request with its own ML-DSA-87 key (live EVM tx).
-  await page.getByLabel('Request id').fill(String(requestId));
+  // exact: the Actions panel also has a "Request id to release" input.
+  await page.getByLabel('Request id', { exact: true }).fill(String(requestId));
   await page.getByLabel('Member index').fill('2');
   await page.getByRole('button', { name: 'Approve with this browser' }).click();
   await expect(page.locator('#b4-pattern-c [role="status"]')).toContainText('Approved on chain: tx 0x', { timeout: 120_000 });

@@ -300,7 +300,15 @@ export default function AppPage() {
      works through the hashchange listener. */
   const [activeTab, setActiveTab] = useState<AppTabId>(() => tabForHash(window.location.hash));
   const activeTabRef = useRef(activeTab);
-  const tabBarRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  /* Mobile drawer: the sidebar collapses to a hamburger below 900px. */
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
   /* Where to scroll once the newly active panel is laid out. */
   const pendingScrollRef = useRef<{ kind: 'section' | 'tabs'; id?: string } | null>(null);
   const scrollToSection = useCallback((id: string) => {
@@ -308,8 +316,8 @@ export default function AppPage() {
     /* Hidden panels have no layout — only scroll when the target is shown. */
     if (el && el.offsetParent !== null) el.scrollIntoView({ block: 'start' });
   }, []);
-  const scrollToTabBar = useCallback(() => {
-    tabBarRef.current?.scrollIntoView({ block: 'start' });
+  const scrollToContentTop = useCallback(() => {
+    contentRef.current?.scrollIntoView({ block: 'start' });
   }, []);
   const applyHash = useCallback((hash: string) => {
     const next = tabForHash(hash);
@@ -321,9 +329,9 @@ export default function AppPage() {
     } else if (section) {
       scrollToSection(section);
     } else if (hash) {
-      scrollToTabBar();
+      scrollToContentTop();
     }
-  }, [scrollToSection, scrollToTabBar]);
+  }, [scrollToSection, scrollToContentTop]);
   /* A deep link on load scrolls after first paint, when the right panel is shown. */
   useEffect(() => {
     if (!window.location.hash) return;
@@ -342,14 +350,15 @@ export default function AppPage() {
     if (!p) return;
     const t = window.setTimeout(() => {
       if (p.kind === 'section' && p.id) scrollToSection(p.id);
-      else scrollToTabBar();
+      else scrollToContentTop();
     }, 0);
     return () => window.clearTimeout(t);
-  }, [activeTab, scrollToSection, scrollToTabBar]);
+  }, [activeTab, scrollToSection, scrollToContentTop]);
   const goToTab = useCallback((id: AppTabId) => {
-    if (window.location.hash === `#${id}`) { scrollToTabBar(); return; }
+    setDrawerOpen(false);
+    if (window.location.hash === `#${id}`) { scrollToContentTop(); return; }
     window.location.hash = id; // hashchange switches the tab + scrolls
-  }, [scrollToTabBar]);
+  }, [scrollToContentTop]);
   const onTabKeyDown = useCallback((e: React.KeyboardEvent, idx: number) => {
     let next: number | null = null;
     if (e.key === 'ArrowRight') next = (idx + 1) % APP_TABS.length;
@@ -374,11 +383,11 @@ export default function AppPage() {
     if (window.location.hash === hash) {
       const section = sectionIdForHash(hash);
       if (section) scrollToSection(section);
-      else scrollToTabBar();
+      else scrollToContentTop();
       return;
     }
     window.location.hash = hash; // hashchange switches the tab + scrolls
-  }, [scrollToSection, scrollToTabBar]);
+  }, [scrollToSection, scrollToContentTop]);
 
   /* Flow stepper input — every state is read live on this visit. */
   const flowInput: FlowInput = {
@@ -417,26 +426,57 @@ export default function AppPage() {
         </header>
 
         <div className="lk-wrap">
-          {/* Dashboard tabs — one flow per tab, deep-linkable #anchors.
-              The hero above stays put; only the navigation changes. */}
-          <div className="lk-tabs" ref={tabBarRef} role="tablist" aria-label="Vault dashboard sections">
-            {APP_TABS.map((t, i) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                id={`tab-${t.id}`}
-                aria-selected={activeTab === t.id}
-                aria-controls={`panel-${t.id}`}
-                tabIndex={activeTab === t.id ? 0 : -1}
-                onClick={() => goToTab(t.id)}
-                onKeyDown={(e) => onTabKeyDown(e, i)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {/* Dashboard sidebar (30 Nov 2026) — left nav, one flow per
+              section, deep-linkable #anchors. The hero above stays put;
+              only the navigation changes. Panels stay mounted and are only
+              hidden, so wallet input and action forms keep their state
+              across switches. On mobile the sidebar is a hamburger drawer. */}
+          <div className="lk-appshell">
+          <button
+            type="button"
+            className="lk-sidebartoggle"
+            aria-expanded={drawerOpen}
+            aria-controls="lk-sidebar"
+            onClick={() => setDrawerOpen((o) => !o)}
+          >
+            <span className="lk-sidebartoggle__bars" aria-hidden><i /><i /><i /></span>
+            <span>{APP_TABS.find((t) => t.id === activeTab)?.label ?? 'Overview'}</span>
+            <span className="lk-sidebartoggle__hint" aria-hidden>{drawerOpen ? '✕' : 'Menu'}</span>
+          </button>
+          {drawerOpen && (
+            <button type="button" className="lk-sidebar__backdrop" aria-label="Close menu" onClick={() => setDrawerOpen(false)} />
+          )}
+          <aside className={`lk-sidebar${drawerOpen ? ' is-open' : ''}`} id="lk-sidebar" aria-label="Vault dashboard sections">
+            <div className="lk-sidebar__title">Vault dashboard</div>
+            <div role="tablist" aria-label="Vault dashboard sections" aria-orientation="vertical">
+              {APP_TABS.map((t, i) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${t.id}`}
+                  aria-selected={activeTab === t.id}
+                  aria-controls={`panel-${t.id}`}
+                  tabIndex={activeTab === t.id ? 0 : -1}
+                  onClick={() => goToTab(t.id)}
+                  onKeyDown={(e) => onTabKeyDown(e, i)}
+                >
+                  <span className="lk-sidebar__n" aria-hidden>{String(i + 1).padStart(2, '0')}</span>
+                  <span className="lk-sidebar__text">
+                    <span className="lk-sidebar__label">{t.label}</span>
+                    <span className="lk-sidebar__blurb">{t.blurb}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="lk-sidebar__live">
+              <div className="lk-sidebar__live-row"><span>Requests on chain</span><b className="lk-nums">{vaultLive.data ? vaultLive.data.requestCount : '…'}</b></div>
+              <div className="lk-sidebar__live-row"><span>Diana block</span><b className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</b></div>
+              <div className="lk-sidebar__live-row"><span>Vault</span><a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" className="lk-mono lk-sidebar__vault">{VAULT.address.slice(0, 10)}…</a></div>
+            </div>
+          </aside>
 
+          <div className="lk-appcontent" ref={contentRef}>
           {/* Overview — the one-minute check, the proof band, the chain cards. */}
           <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden={activeTab !== 'overview'} className="lk-tabpanel">
           {/* The journey through this page — numbered steps with real states.
@@ -495,10 +535,10 @@ export default function AppPage() {
               <h2>Connect wallet</h2>
               {address ? <Tag kind="LIVE" title="Address and chain read from the connected wallet on this visit; key status read live from the PQC precompile." /> : null}
             </div>
-            <p className="lk-panel__lead"><b>This panel never asks for your keys.</b> The actions below send real transactions from your connected wallet — create, request, approve, veto and release all run from this page.</p>
+            <p className="lk-panel__lead"><b>This panel never asks for your keys.</b> The actions below send real transactions from your connected wallet.</p>
             <FactRows label="Wallet facts" rows={[
               { label: 'Signing', value: 'This panel never asks for a signature and never sends a transaction by itself — the action panels below do, through this wallet.' },
-              { label: 'Detection', value: (<span>QoreX via EIP-6963 (<span className="lk-mono">rdns network.qore.qorex</span>) or <span className="lk-mono">window.qorex.evm</span>. Any other injected wallet is a generic fallback.</span>) },
+              { label: 'Detection', value: (<span>QoreX via EIP-6963 · <code className="lk-codechip">rdns network.qore.qorex</code> · fallback <code className="lk-codechip">window.qorex.evm</code></span>) },
               { label: 'Privacy', value: 'Connecting reveals only your public address.' },
               { label: 'No wallet yet?', value: <a href={QOREX_CHROME_DOWNLOAD_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Get QoreX (Chrome Web Store) ↗</a> },
             ]} />
@@ -628,22 +668,13 @@ export default function AppPage() {
                   return [
                     { label: 'Requests', value: (<b className="lk-nums">{vaultLive.data!.requestCount} request{vaultLive.data!.requestCount === 1 ? '' : 's'} on chain</b>), status: <Tag kind="LIVE" title={`nextRequestId, getRequest and getSecret read from ${VAULT.address} on this visit`} /> },
                     { label: 'Pending', value: (<span className="lk-nums">{pending.length}{chain.block !== null && expiredPending.length > 0 ? ` · ${actionable} can still be approved, ${expiredPending.length} expired` : ''}</span>) },
+                    ...(expiredPending.length > 0 ? [{ label: 'Expired requests', value: (<span className="lk-nums">{expiredPending.length} — not actionable</span>), status: <span className="lk-pill lk-pill--veto">Expired</span> }] : []),
                     { label: 'In delay', value: <span className="lk-nums">{vaultLive.data!.requests.filter((r) => r.statusName === 'DELAY').length}</span> },
                     { label: 'Released', value: <span className="lk-nums">{vaultLive.data!.requests.filter((r) => r.statusName === 'RELEASED').length}</span> },
                     { label: 'Vetoed', value: <span className="lk-nums">{vaultLive.data!.requests.filter((r) => r.statusName === 'VETOED').length}</span> },
                     { label: 'Read at', value: <span className="lk-nums">{new Date(vaultLive.data!.fetchedAt).toLocaleTimeString('en-GB')}</span> },
                   ];
                 })()} />
-                {(() => {
-                  const pending = vaultLive.data!.requests.filter((r) => r.statusName === 'PENDING');
-                  const expiredPending = pending.filter((r) => isRequestExpired(r.expiryBlock, chain.block));
-                  const actionable = pending.length - expiredPending.length;
-                  return expiredPending.length > 0 ? (
-                    <p className="lk-small" style={{ marginTop: 10 }}>
-                      <b>Expired, not actionable:</b> the pending requests marked Expired below passed their expiry block, so the vault refuses any approve, veto or re-seal on them (<span className="lk-mono">RequestExpired</span>). The contract has no EXPIRED state — they still read PENDING on chain. As of block {chain.block?.toLocaleString('en-US')}, <b>{actionable} pending request{actionable === 1 ? '' : 's'} can still be approved</b>.
-                    </p>
-                  ) : null;
-                })()}
                 <div className="lk-tablewrap">
                 <table className="lk-table">
                   <thead>
@@ -682,10 +713,10 @@ export default function AppPage() {
                   if (dups.length === 0) return null;
                   return (
                     <p className="lk-small" style={{ marginTop: 10 }}>
-                      <b>Two of the {Object.keys(vaultLive.data!.secrets).length} secrets are the same payload:</b>{' '}
+                      <b>Same payload, twice:</b>{' '}
                       {dups.map((g) => (
                         <span key={g[0]}>
-                          <span className="lk-mono">{g[0].slice(0, 10)}…</span> and <span className="lk-mono">{g[1].slice(0, 10)}…</span> share the same ciphertext hash and the same three share commits — the second is a re-seal of the same dummy payload, not a distinct secret. So the vault holds {Object.keys(vaultLive.data!.secrets).length - dups.reduce((n, grp) => n + grp.length - 1, 0)} distinct payloads.
+                          <span className="lk-mono">{g[0].slice(0, 10)}…</span> and <span className="lk-mono">{g[1].slice(0, 10)}…</span> share one ciphertext hash and the same share commits — a re-seal, not a distinct secret. Distinct payloads: {Object.keys(vaultLive.data!.secrets).length - dups.reduce((n, grp) => n + grp.length - 1, 0)}.
                         </span>
                       ))}
                     </p>
@@ -841,7 +872,7 @@ export default function AppPage() {
                 <Tag kind="LIVE" title={`Read with eth_getLogs from ${VAULT.address} on this visit — ${vaultEvents.events.length} events since deploy block ${VAULT.deployBlock.toLocaleString('en-US')}`} />
               )}
             </div>
-            <p className="lk-panel__lead">Every approval, veto, re-seal and release is an on-chain event with a block height. The rows below are those events, read live from the vault with eth_getLogs — newest first, each linking to its transaction in the explorer.</p>
+            <p className="lk-panel__lead">Live events from the vault, newest first — each links to its transaction.</p>
             {vaultEvents.status === 'loading' && (
               <p className="lk-small lk-muted" style={{ marginTop: 12 }}>Reading eth_getLogs from the vault…</p>
             )}
@@ -891,14 +922,16 @@ export default function AppPage() {
               { label: 'Deploy tx', value: <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }} className="lk-mono">{VAULT.deployTx.slice(0, 18)}…</a> },
               { label: 'Deploy block', value: <span className="lk-nums">{VAULT.deployBlock.toLocaleString('en-US')}</span> },
               { label: 'Bytecode', value: '9,179 bytes — matches the current source (commit 93c9c7b) byte-for-byte, verified by eth_getCode.' },
-              { label: 'Registry endpoint', value: (<span><span className="lk-pill lk-pill--muted">GET</span>{' '}<span className="lk-mono" style={{ wordBreak: 'break-all' }}>/qorechain/pqc/v1/multisig/{VAULT_BECH32}</span></span>) },
-              { label: 'Registry result', value: 'Returns {"found":false,"multisig":null} — this vault is an EVM contract, not a registered native multisig; its members are read from the contract itself (Live vault state above). The endpoint takes the qor1… bech32 address only: the 0x hex address is rejected with "invalid bech32 address".' },
+              { label: 'Registry endpoint', value: (<span><span className="lk-pill lk-pill--muted">GET</span>{' '}<code className="lk-codechip">/qorechain/pqc/v1/multisig/{VAULT_BECH32}</code></span>) },
+              { label: 'Registry result', value: 'Returns {"found":false,"multisig":null} — this vault is an EVM contract, not a registered native multisig. The endpoint takes the qor1… bech32 address only.' },
               { label: 'Requests', value: 'Live requests and members are read from the vault — see Live vault state above.' },
             ]} />
             <p className="lk-small" style={{ marginTop: 12 }}>
               <a href={EXPLORER} target="_blank" rel="noreferrer" style={{ color: 'var(--lk-brass-deep)' }}>Open the Diana explorer ↗</a>
             </p>
           </section>
+          </div>
+          </div>
           </div>
         </div>
       </main>

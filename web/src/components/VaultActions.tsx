@@ -205,14 +205,16 @@ export function VaultActions({
     }
   }
 
+  /* One clean field: label above the input, 48px tall, full width. */
   const inputStyle = {
-    padding: '8px 10px',
+    padding: '12px',
+    minHeight: 48,
     borderRadius: 8,
     border: '1px solid var(--lk-line)',
     background: 'var(--lk-surface)',
     color: 'inherit',
     width: '100%',
-    maxWidth: 480,
+    fontSize: '1rem',
     fontFamily: 'ui-monospace, Menlo, monospace',
     boxSizing: 'border-box' as const,
   };
@@ -225,10 +227,10 @@ export function VaultActions({
       </div>
       <p className="lk-panel__lead">Create, request, release — all from this page.</p>
       <FactRows label="Vault action facts" rows={[
-        { label: 'Broadcast', value: 'Your connected wallet sends the transaction and pays the gas (~750,000 gas per request / release; createSecret 1,500,000 gas).' },
-        { label: 'Demo placeholders', value: 'Random hashes make a real on-chain secret you can run end to end — but nobody can decrypt it. A real sealed secret still comes from the CLI, where the shares are actually sealed.' },
+        { label: 'Broadcast', value: 'Your wallet sends the transaction and pays the gas.' },
+        { label: 'Demo placeholders', value: 'Random hashes make a real on-chain secret you can run end to end — but nobody can decrypt it. A real sealed secret comes from the CLI.' },
         { label: 'Delay', value: `The live secret’s delay is ${liveDelay} blocks. New secrets default to it.` },
-        { label: 'Approvals', value: 'Approvals, vetoes and re-seals need a member’s ML-DSA-87 signature — they live in the QoreX panel below.' },
+        { label: 'Approvals', value: 'Approvals, vetoes and re-seals need a member’s ML-DSA-87 signature — in the QoreX panel below.' },
       ]} />
       {!canSend && (
         <p className="lk-small lk-muted" style={{ marginTop: 10 }}>
@@ -238,34 +240,34 @@ export function VaultActions({
 
       {/* Create a secret */}
       <h3 style={{ marginTop: 18 }}>1 · Create a secret</h3>
-      <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-        {[['Member 1', m1, setM1], ['Member 2', m2, setM2], ['Member 3', m3, setM3]].map(([label, value, set]) => (
-          <label key={label as string} className="lk-small">
-            {label as string}{' '}
+      <div className="lk-form" style={{ marginTop: 8 }}>
+        {[['Member 1 address', m1, setM1], ['Member 2 address', m2, setM2], ['Member 3 address', m3, setM3]].map(([label, value, set]) => (
+          <label key={label as string} className="lk-field">
+            <span className="lk-field__label">{label as string}</span>
             <input type="text" value={value as string} onChange={(e) => (set as (v: string) => void)(e.target.value)} placeholder="0x…" aria-label={label as string} style={inputStyle} />
           </label>
         ))}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <label className="lk-small">
-            Quorum k{' '}
-            <input type="text" inputMode="numeric" value={k} onChange={(e) => setK(e.target.value)} aria-label="Quorum k" style={{ ...inputStyle, maxWidth: 80 }} />
+        <div className="lk-fieldrow">
+          <label className="lk-field">
+            <span className="lk-field__label">Quorum k — members needed</span>
+            <input type="text" inputMode="numeric" value={k} onChange={(e) => setK(e.target.value)} aria-label="Quorum k" style={inputStyle} />
           </label>
-          <label className="lk-small">
-            Delay (blocks){' '}
-            <input type="text" inputMode="numeric" value={delay} onChange={(e) => setDelay(e.target.value)} aria-label="Delay in blocks" style={{ ...inputStyle, maxWidth: 100 }} />
+          <label className="lk-field">
+            <span className="lk-field__label">Delay — blocks before release</span>
+            <input type="text" inputMode="numeric" value={delay} onChange={(e) => setDelay(e.target.value)} aria-label="Delay in blocks" style={inputStyle} />
           </label>
         </div>
-        <label className="lk-small">
-          Secret id{' '}
+        <label className="lk-field">
+          <span className="lk-field__label">Secret id</span>
           <input type="text" value={secretId} onChange={(e) => setSecretId(e.target.value)} placeholder="0x… (64 hex)" aria-label="Secret id" style={inputStyle} />
         </label>
-        <label className="lk-small">
-          Ciphertext hash{' '}
+        <label className="lk-field">
+          <span className="lk-field__label">Ciphertext hash</span>
           <input type="text" value={ciphertextHash} onChange={(e) => setCiphertextHash(e.target.value)} placeholder="0x… (64 hex)" aria-label="Ciphertext hash" style={inputStyle} />
         </label>
         {shareCommits.map((s, i) => (
-          <label key={i} className="lk-small">
-            Share commit {i + 1}{' '}
+          <label key={i} className="lk-field">
+            <span className="lk-field__label">Share commit {i + 1}</span>
             <input type="text" value={s} onChange={(e) => setShareCommits((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))} placeholder="0x… (64 hex)" aria-label={`Share commit ${i + 1}`} style={inputStyle} />
           </label>
         ))}
@@ -284,13 +286,13 @@ export function VaultActions({
 
       {/* Open a request */}
       <h3 style={{ marginTop: 22 }}>2 · Open a request</h3>
-      <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-        <label className="lk-small">
-          Secret id{' '}
+      <div className="lk-form" style={{ marginTop: 8 }}>
+        <label className="lk-field">
+          <span className="lk-field__label">Secret id</span>
           <input type="text" value={reqSecretId} onChange={(e) => setReqSecretId(e.target.value)} placeholder={firstSecret ? `${firstSecret[0].slice(0, 18)}… (the live secret)` : '0x… (64 hex)'} aria-label="Secret id to request" style={inputStyle} />
         </label>
-        <label className="lk-small">
-          Reason hash{' '}
+        <label className="lk-field">
+          <span className="lk-field__label">Reason hash</span>
           <input type="text" value={reasonHash} onChange={(e) => setReasonHash(e.target.value)} placeholder="0x… (64 hex)" aria-label="Reason hash" style={inputStyle} />
         </label>
       </div>
@@ -318,10 +320,10 @@ export function VaultActions({
       <FactRows label="Release rule" rows={[
         { label: 'Release rule', value: 'Anyone may release — only after the delay and k re-seals. The vault enforces both on chain.' },
       ]} />
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8, alignItems: 'center' }}>
-        <label className="lk-small">
-          Request{' '}
-          <input type="text" inputMode="numeric" value={releaseId} onChange={(e) => setReleaseId(e.target.value)} placeholder="id" aria-label="Request id to release" style={{ width: 80, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--lk-line)', background: 'var(--lk-surface)', color: 'inherit' }} />
+      <div className="lk-form" style={{ marginTop: 8 }}>
+        <label className="lk-field">
+          <span className="lk-field__label">Request id</span>
+          <input type="text" inputMode="numeric" value={releaseId} onChange={(e) => setReleaseId(e.target.value)} placeholder="e.g. 10" aria-label="Request id to release" style={inputStyle} />
         </label>
         <button type="button" className="lk-btn lk-btn--primary" onClick={() => void doRelease()} disabled={!canSend || busy !== null}>
           <span>{busy === 'release' ? 'Releasing…' : 'Release on chain'}</span>

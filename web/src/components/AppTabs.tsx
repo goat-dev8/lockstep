@@ -16,13 +16,15 @@ export type AppTabId = 'overview' | 'vault' | 'act' | 'proof';
 export interface AppTab {
   id: AppTabId;
   label: string;
+  /** One short descriptor under the label in the sidebar nav. */
+  blurb: string;
 }
 
 export const APP_TABS: readonly AppTab[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'vault', label: 'Vault' },
-  { id: 'act', label: 'Actions' },
-  { id: 'proof', label: 'Proof' },
+  { id: 'overview', label: 'Overview', blurb: 'One-minute check' },
+  { id: 'vault', label: 'Vault', blurb: 'Wallet + live state' },
+  { id: 'act', label: 'Actions', blurb: 'Create · request · release' },
+  { id: 'proof', label: 'Proof', blurb: 'Audit trail + registry' },
 ];
 
 /** Every section id on /app, and the tab that shows it. */

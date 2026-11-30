@@ -42,4 +42,32 @@ export default defineConfig({
       },
     },
   },
+  // `vite preview` (what the Playwright suite serves) has no proxy by
+  // default, so the /app live reads failed there while the deployed site
+  // worked. Preview mirrors the dev proxies, so e2e tests read the chain
+  // exactly like production (via the Vercel rewrites).
+  preview: {
+    port: 5180,
+    host: '127.0.0.1',
+    proxy: {
+      '/qore-rest': {
+        target: 'https://api-testnet.qore.host',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/qore-rest/, ''),
+        ...(proxyAgent ? { agent: proxyAgent } : {}),
+      },
+      '/qore-evm': {
+        target: 'https://evm-testnet.qore.host',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/qore-evm/, '') || '/',
+        ...(proxyAgent ? { agent: proxyAgent } : {}),
+      },
+      '/qore-rpc': {
+        target: 'https://rpc-testnet.qore.host',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/qore-rpc/, '') || '/',
+        ...(proxyAgent ? { agent: proxyAgent } : {}),
+      },
+    },
+  },
 });
