@@ -20,7 +20,9 @@ import { expect, test } from '@playwright/test';
 test('wallet connect button is present and reports no wallet when none is installed', async ({ page }) => {
   await page.goto('/app');
   await page.getByRole('tab', { name: 'Vault' }).click();
-  const connect = page.getByRole('button', { name: /Connect (QoreX|wallet)/ });
+  // Scoped to #wallet: the Vault view's headline also offers a Connect
+  // QoreX primary action — same job, different button.
+  const connect = page.locator('#wallet').getByRole('button', { name: /Connect (QoreX|wallet)/ });
   await expect(connect).toBeVisible();
   await connect.click();
   await expect(page.getByRole('alert')).toContainText('No wallet detected on this page');

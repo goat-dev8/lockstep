@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FactRows, Tag } from '../components/bits';
-import { Nav } from '../components/Nav';
 import { B4Panels } from '../components/B4Panels';
 import { VaultActions } from '../components/VaultActions';
 import { FlowStepper, type FlowInput } from '../components/flow';
@@ -110,6 +109,14 @@ export default function AppPage() {
   /* Route change: move focus to the page heading for keyboard and screen
      reader users (skill: focus-on-route-change). */
   useEffect(() => { h1Ref.current?.focus(); }, []);
+  /* The shell is 100dvh edge-to-edge: the browser's default 8px body
+     margin would frame it in paper and add 16px of page scroll. Zero it
+     while /app is mounted; the landing restores it on unmount. */
+  useEffect(() => {
+    const prev = document.body.style.margin;
+    document.body.style.margin = '0';
+    return () => { document.body.style.margin = prev; };
+  }, []);
   useEffect(() => {
     fetchPqcParams().then((p) => {
       if (p) { setParams(p); setParamsSource('live'); }
@@ -300,15 +307,7 @@ export default function AppPage() {
      works through the hashchange listener. */
   const [activeTab, setActiveTab] = useState<AppTabId>(() => tabForHash(window.location.hash));
   const activeTabRef = useRef(activeTab);
-  const contentRef = useRef<HTMLDivElement>(null);
-  /* Mobile drawer: the sidebar collapses to a hamburger below 900px. */
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [drawerOpen]);
+  const contentRef = useRef<HTMLElement>(null);
   /* Where to scroll once the newly active panel is laid out. */
   const pendingScrollRef = useRef<{ kind: 'section' | 'tabs'; id?: string } | null>(null);
   const scrollToSection = useCallback((id: string) => {
@@ -317,7 +316,9 @@ export default function AppPage() {
     if (el && el.offsetParent !== null) el.scrollIntoView({ block: 'start' });
   }, []);
   const scrollToContentTop = useCallback(() => {
-    contentRef.current?.scrollIntoView({ block: 'start' });
+    /* The shell is 100dvh with its own scroll column — the document never
+       scrolls, so "top" means the top of the content column. */
+    contentRef.current?.scrollTo({ top: 0 });
   }, []);
   const applyHash = useCallback((hash: string) => {
     const next = tabForHash(hash);
@@ -355,10 +356,11 @@ export default function AppPage() {
     return () => window.clearTimeout(t);
   }, [activeTab, scrollToSection, scrollToContentTop]);
   const goToTab = useCallback((id: AppTabId) => {
-    setDrawerOpen(false);
     if (window.location.hash === `#${id}`) { scrollToContentTop(); return; }
     window.location.hash = id; // hashchange switches the tab + scrolls
   }, [scrollToContentTop]);
+  /* View change inside the shell: move focus to the view headline. */
+  useEffect(() => { h1Ref.current?.focus(); }, [activeTab]);
   const onTabKeyDown = useCallback((e: React.KeyboardEvent, idx: number) => {
     let next: number | null = null;
     if (e.key === 'ArrowRight') next = (idx + 1) % APP_TABS.length;
@@ -399,84 +401,132 @@ export default function AppPage() {
     lastActionTx,
   };
 
+  /* --- RELAY-style view heads (30 Nov 2026 full redesign): one huge
+     headline + one primary action per view. The headline is the view's
+     only h1 — the old hero's "Vault status" is gone with the hero. --- */
+  const VIEW_HEAD: Record<AppTabId, { eyebrow: string; title: string; sub: string }> = {
+    overview: { eyebrow: 'Lockstep · Vault dashboard', title: 'The vault is live.', sub: 'No keys are typed into this page, ever — approvals are signed on each member\u2019s own device.' },
+    vault: { eyebrow: 'Vault', title: 'Your vault, live.', sub: 'Wallet, live vault state and your membership — all read from Diana on this visit.' },
+    act: { eyebrow: 'Actions', title: 'Do something real.', sub: 'Create a secret, request it, release it — every action is a real transaction from your wallet.' },
+    proof: { eyebrow: 'Proof', title: 'Every move, on chain.', sub: 'Live events from the vault, newest first — each links to its transaction.' },
+  };
+
+  /* Summary-rail counts — the same live vault read as the Vault view,
+     never a second source, so the rail can never disagree with it. */
+  const rail = vaultLive.data ? (() => {
+    const pending = vaultLive.data.requests.filter((r) => r.statusName === 'PENDING');
+    const expired = pending.filter((r) => isRequestExpired(r.expiryBlock, chain.block));
+    return {
+      requests: vaultLive.data.requestCount,
+      pending: pending.length,
+      actionable: pending.length - expired.length,
+      delay: vaultLive.data.requests.filter((r) => r.statusName === 'DELAY').length,
+      released: vaultLive.data.requests.filter((r) => r.statusName === 'RELEASED').length,
+      vetoed: vaultLive.data.requests.filter((r) => r.statusName === 'VETOED').length,
+    };
+  })() : null;
+
+  /* Primary actions navigate AND focus the real target — a button that
+     leads nowhere is a defect. */
+  const goToWalletConnect = useCallback(() => {
+    goToTab('vault');
+    window.setTimeout(() => {
+      scrollToSection('wallet');
+      (document.querySelector('#wallet .lk-btn--primary') as HTMLElement | null)?.focus();
+    }, 80);
+  }, [goToTab, scrollToSection]);
+  const goToCreateSecret = useCallback(() => {
+    if (activeTabRef.current !== 'act') window.location.hash = 'act';
+    window.setTimeout(() => {
+      scrollToSection('vault-actions');
+      (document.querySelector('input[aria-label="Member 1 address"]') as HTMLElement | null)?.focus();
+    }, 80);
+  }, [scrollToSection]);
+
   return (
-    <div>
-      <Nav />
-      <main className="lk-app" id="main" onClick={onMainClick}>
-        <header className="lk-apphero" data-dark>
-          <div className="lk-wrap lk-apphero__in">
-            <div className="lk-apphero__copy">
-              <h1 ref={h1Ref} tabIndex={-1} className="lk-display" style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)' }}>Vault status</h1>
-              <p className="lk-apphero__lead">No keys are typed into this page, ever — approvals are signed on each member&apos;s own device.</p>
-              <p className="lk-apphero__status">
-                <span className="lk-dot" aria-hidden />
-                <span>Diana · block <b className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</b></span>
-                {vaultLive.data ? (
-                  <span> · <b className="lk-nums">{vaultLive.data.requestCount} requests on chain</b></span>
-                ) : (
-                  <span> · reading the vault…</span>
-                )}
-                <span> · vault <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" className="lk-mono">{VAULT.address.slice(0, 10)}…</a></span>
-              </p>
-              <p className="lk-apphero__sandbox"><b>Sandbox — not real.</b> The demo secret is a sandbox credential, not a production one.</p>
-              <Link to="/" className="lk-btn lk-btn--light lk-btn--sm"><span>← Back to the site</span></Link>
+    <div className="lk-shell lk-app">
+      <aside className="lk-shell__side" aria-label="Vault dashboard">
+        <Link to="/" className="lk-shell__brand">
+          <svg viewBox="0 0 24 24" aria-hidden className="lk-shell__brand-mark"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="15" r="1.6" fill="currentColor" /></svg>
+          <span>Lockstep</span>
+        </Link>
+        <div className="lk-shell__status">
+          <VaultDial className="lk-shell__dial" label="Vault dial — three member keys, two needed to open" />
+          <div className="lk-shell__status-text">
+            <div className="lk-shell__status-title"><span className="lk-dot" aria-hidden /> Vault live</div>
+            <div className="lk-shell__status-line">
+              <b className="lk-nums">{vaultLive.data ? `${vaultLive.data.requestCount} requests` : 'reading the vault…'}</b>
+              {' · '}Diana block <b className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</b>
             </div>
-            <VaultDial className="lk-apphero__dial" label="Vault dial — three member keys, two needed to open" />
           </div>
-        </header>
+        </div>
+        <div className="lk-shell__group" aria-hidden>Vault</div>
+        <div role="tablist" aria-label="Vault dashboard sections" aria-orientation="vertical">
+          {APP_TABS.map((t, i) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={activeTab === t.id}
+              aria-controls={`panel-${t.id}`}
+              tabIndex={activeTab === t.id ? 0 : -1}
+              onClick={() => goToTab(t.id)}
+              onKeyDown={(e) => onTabKeyDown(e, i)}
+            >
+              <span className="lk-shell__n" aria-hidden>{String(i + 1).padStart(2, '0')}</span>
+              <span className="lk-shell__text">
+                <span className="lk-shell__label">{t.label}</span>
+                <span className="lk-shell__blurb">{t.blurb}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="lk-shell__group" aria-hidden>Site</div>
+        <div className="lk-shell__sitelinks">
+          <Link to="/">← Back to the site</Link>
+          <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer">Vault in the explorer ↗</a>
+        </div>
+        <div className="lk-shell__foot">Diana · chain 9800 · ML-DSA-87</div>
+      </aside>
 
-        <div className="lk-wrap">
-          {/* Dashboard sidebar (30 Nov 2026) — left nav, one flow per
-              section, deep-linkable #anchors. The hero above stays put;
-              only the navigation changes. Panels stay mounted and are only
-              hidden, so wallet input and action forms keep their state
-              across switches. On mobile the sidebar is a hamburger drawer. */}
-          <div className="lk-appshell">
-          <button
-            type="button"
-            className="lk-sidebartoggle"
-            aria-expanded={drawerOpen}
-            aria-controls="lk-sidebar"
-            onClick={() => setDrawerOpen((o) => !o)}
-          >
-            <span className="lk-sidebartoggle__bars" aria-hidden><i /><i /><i /></span>
-            <span>{APP_TABS.find((t) => t.id === activeTab)?.label ?? 'Overview'}</span>
-            <span className="lk-sidebartoggle__hint" aria-hidden>{drawerOpen ? '✕' : 'Menu'}</span>
-          </button>
-          {drawerOpen && (
-            <button type="button" className="lk-sidebar__backdrop" aria-label="Close menu" onClick={() => setDrawerOpen(false)} />
-          )}
-          <aside className={`lk-sidebar${drawerOpen ? ' is-open' : ''}`} id="lk-sidebar" aria-label="Vault dashboard sections">
-            <div className="lk-sidebar__title">Vault dashboard</div>
-            <div role="tablist" aria-label="Vault dashboard sections" aria-orientation="vertical">
-              {APP_TABS.map((t, i) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  id={`tab-${t.id}`}
-                  aria-selected={activeTab === t.id}
-                  aria-controls={`panel-${t.id}`}
-                  tabIndex={activeTab === t.id ? 0 : -1}
-                  onClick={() => goToTab(t.id)}
-                  onKeyDown={(e) => onTabKeyDown(e, i)}
-                >
-                  <span className="lk-sidebar__n" aria-hidden>{String(i + 1).padStart(2, '0')}</span>
-                  <span className="lk-sidebar__text">
-                    <span className="lk-sidebar__label">{t.label}</span>
-                    <span className="lk-sidebar__blurb">{t.blurb}</span>
-                  </span>
-                </button>
+      <div className="lk-shell__main">
+        <div className="lk-shell__topbar">
+          <span className="lk-shell__topbar-view">{VIEW_HEAD[activeTab].eyebrow}</span>
+          <Link to="/" className="lk-shell__topbar-site">← Site</Link>
+          <span className="lk-shell__topbar-live">
+            <span className="lk-dot" aria-hidden />
+            <span>Diana · block <b className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</b></span>
+            {vaultLive.data ? (<span> · <b className="lk-nums">{vaultLive.data.requestCount} requests</b></span>) : null}
+          </span>
+        </div>
+        <main className="lk-shell__content" id="main" ref={contentRef} onClick={onMainClick}>
+          <header className="lk-viewhead">
+            <p className="lk-viewhead__eyebrow">{VIEW_HEAD[activeTab].eyebrow}</p>
+            <h1 ref={h1Ref} tabIndex={-1} className="lk-display lk-viewhead__title">{VIEW_HEAD[activeTab].title}</h1>
+            <p className="lk-viewhead__sub">{VIEW_HEAD[activeTab].sub}</p>
+            <div className="lk-viewhead__action">
+              {activeTab === 'overview' && (address ? (
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={() => goToTab('vault')}><span>Open the vault →</span></button>
+              ) : (
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Connect QoreX</span></button>
               ))}
+              {activeTab === 'vault' && (address ? (
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={() => goToTab('act')}><span>Do something real →</span></button>
+              ) : (
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Connect QoreX</span></button>
+              ))}
+              {activeTab === 'act' && (
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToCreateSecret}><span>Create a secret</span></button>
+              )}
+              {activeTab === 'proof' && (
+                <a className="lk-btn lk-btn--primary lk-viewhead__cta" href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer"><span>Open the Diana explorer ↗</span></a>
+              )}
             </div>
-            <div className="lk-sidebar__live">
-              <div className="lk-sidebar__live-row"><span>Requests on chain</span><b className="lk-nums">{vaultLive.data ? vaultLive.data.requestCount : '…'}</b></div>
-              <div className="lk-sidebar__live-row"><span>Diana block</span><b className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</b></div>
-              <div className="lk-sidebar__live-row"><span>Vault</span><a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" className="lk-mono lk-sidebar__vault">{VAULT.address.slice(0, 10)}…</a></div>
-            </div>
-          </aside>
-
-          <div className="lk-appcontent" ref={contentRef}>
+            {activeTab === 'overview' && (
+              <p className="lk-viewhead__sandbox"><b>Sandbox — not real.</b> The demo secret is a sandbox credential, not a production one.</p>
+            )}
+          </header>
           {/* Overview — the one-minute check, the proof band, the chain cards. */}
           <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden={activeTab !== 'overview'} className="lk-tabpanel">
           {/* The journey through this page — numbered steps with real states.
@@ -931,10 +981,40 @@ export default function AppPage() {
             </p>
           </section>
           </div>
-          </div>
-          </div>
+        </main>
+        <nav className="lk-shell__mobilebar" aria-label="Vault dashboard sections">
+          {APP_TABS.map((t, i) => (
+            <button key={t.id} type="button" aria-current={activeTab === t.id ? 'page' : undefined} onClick={() => goToTab(t.id)}>
+              <span className="lk-shell__mobilebar-n" aria-hidden>{String(i + 1).padStart(2, '0')}</span>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+      <aside className="lk-shell__rail" aria-label="Vault summary">
+        <div className="lk-shell__rail-title">Vault summary</div>
+        <VaultDial className="lk-shell__rail-dial" />
+        {rail ? (
+          <dl className="lk-shell__rail-rows">
+            <div><dt>Requests on chain</dt><dd className="lk-nums">{rail.requests}</dd></div>
+            <div><dt>Pending</dt><dd className="lk-nums">{rail.pending}</dd></div>
+            <div><dt>Can still be approved</dt><dd className="lk-nums">{rail.actionable}</dd></div>
+            <div><dt>In delay</dt><dd className="lk-nums">{rail.delay}</dd></div>
+            <div><dt>Released</dt><dd className="lk-nums">{rail.released}</dd></div>
+            <div><dt>Vetoed</dt><dd className="lk-nums">{rail.vetoed}</dd></div>
+            <div><dt>Diana block</dt><dd className="lk-nums">{chain.block === null ? '…' : chain.block.toLocaleString('en-US')}</dd></div>
+            <div><dt>Quorum</dt><dd>2 of 3</dd></div>
+            <div><dt>Delay</dt><dd>10 blocks</dd></div>
+          </dl>
+        ) : (
+          <p className="lk-shell__rail-loading">Reading the vault from Diana…</p>
+        )}
+        <div className="lk-shell__rail-links">
+          <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer" className="lk-mono">Vault {VAULT.address.slice(0, 10)}… ↗</a>
+          <a href={`${EXPLORER}/tx/${VAULT.deployTx}`} target="_blank" rel="noreferrer" className="lk-mono">Deploy tx {VAULT.deployTx.slice(0, 10)}… ↗</a>
         </div>
-      </main>
+        <p className="lk-shell__rail-note">Bytecode 9,179 bytes — matches the current source byte-for-byte.</p>
+      </aside>
     </div>
   );
 }
