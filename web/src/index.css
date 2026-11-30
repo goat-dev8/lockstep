@@ -1102,3 +1102,9 @@ button.lk-fold__summary { width: 100%; background: none; border: 0; font: inheri
   .lk-shell__mobilebar { position: sticky; bottom: 0; z-index: 30; }
   .lk-shell__mobilebar button[aria-current="page"] { background: transparent; color: #fff8e6; box-shadow: inset 0 2px 0 #e9dcb8; border-radius: 0 0 10px 10px; }
 }
+/* Narrow desktops: the topbar eyebrow repeats the view-head eyebrow
+   below it — hide it here so it cannot wrap across two lines next to
+   the live block readout. */
+@media (max-width: 900px) {
+  .lk-shell__topbar-view { display: none; }
+}

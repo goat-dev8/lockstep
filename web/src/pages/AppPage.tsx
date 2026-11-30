@@ -503,7 +503,7 @@ export default function AppPage() {
           <Link to="/">← Back to the site</Link>
           <a href={`${EXPLORER}/address/${VAULT.address}`} target="_blank" rel="noreferrer">Vault in the explorer ↗</a>
         </div>
-        <div className="lk-shell__foot">Diana · chain 9800 · ML-DSA-87</div>
+        <div className="lk-shell__foot">Diana · 9800 · ML-DSA-87</div>
       </aside>
 
       <div className="lk-shell__main">
