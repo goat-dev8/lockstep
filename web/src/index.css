@@ -689,6 +689,25 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
    narrow for the 648px live table beside the wallet panel. */
 .lk-shell .lk-app__duo { grid-template-columns: minmax(0, 1fr); }
 .lk-shell .lk-flowpanel { margin-top: 0; }
+/* Tighten the shell's vertical rhythm so each view's first paint shows
+   the headline, the primary action and the first panel with as little
+   column scroll as possible. (The document itself never scrolls; the
+   column still scrolls for the data-dense views — a 15-row live table
+   and three action forms cannot fit one viewport without cutting real
+   content, and cutting real content is not an option.) */
+.lk-shell .lk-viewhead__title { font-size: clamp(2.2rem, 4vw, 3rem); }
+.lk-shell .lk-viewhead__action { margin-top: 14px; }
+.lk-shell .lk-viewhead__sandbox { margin-top: 10px; }
+.lk-shell .lk-panel { padding: 20px; }
+.lk-shell .lk-flow { margin-top: 16px; }
+.lk-shell .lk-proofband { padding: 20px 24px; margin-bottom: 12px; }
+.lk-shell .lk-proofband__dial { display: none; }
+.lk-shell .lk-proofband__nums { margin-top: 14px; }
+.lk-shell .lk-proofband__txs { margin-top: 14px; }
+.lk-shell .lk-proofband__foot { margin-top: 12px; }
+.lk-shell .lk-cards { margin: 16px 0 0; gap: 12px; }
+.lk-shell .lk-card { padding: 16px; }
+.lk-shell .lk-card__value { font-size: 1.6rem; }
 /* Panels and cards are light paper inside the dark shell: reset the text
    colour the shell sets (paper-on-dark) back to ink — without this every
    unstyled heading, fact value and table cell renders paper-on-paper
