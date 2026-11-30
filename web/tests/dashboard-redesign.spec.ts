@@ -195,6 +195,49 @@ test('tablet 820: sidebar visible, rail hidden, document never scrolls', async (
   expect(doc.sw).toBe(doc.iw);
 });
 
+test('panel text passes WCAG contrast on the dark shell (paper-on-paper regression)', async ({ page }) => {
+  await gotoApp(page, '#vault');
+  await expect(page.locator('#live-vault')).toContainText('requests on chain', { timeout: 60_000 });
+  // The shell sets paper text on a dark ground; the light panels must reset
+  // it to ink, or headings, fact values and table cells render
+  // paper-on-paper and vanish. Caught by the live screenshots, 30 Nov 2026.
+  const ratios = await page.evaluate(() => {
+    const lum = (rgb: string) => {
+      const m = rgb.match(/[\d.]+/g)!.map(Number);
+      const f = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]);
+    };
+    const ratio = (fg: string, bg: string) => {
+      const l1 = lum(fg), l2 = lum(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const bgOf = (el: Element) => {
+      let n: Element | null = el;
+      while (n) {
+        const bg = getComputedStyle(n).backgroundColor;
+        if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg;
+        n = n.parentElement;
+      }
+      return 'rgb(255, 255, 255)';
+    };
+    const out: Record<string, number> = {};
+    for (const [name, sel] of [
+      ['panel h2', '#live-vault h2'],
+      ['fact value', '#live-vault .lk-facts__value'],
+      ['panel lead', '#wallet .lk-panel__lead'],
+      ['table cell', '#live-vault .lk-table td'],
+    ] as const) {
+      const el = document.querySelector(sel);
+      if (!el) { out[name] = -1; continue; }
+      out[name] = Math.round(ratio(getComputedStyle(el).color, bgOf(el)) * 10) / 10;
+    }
+    return out;
+  });
+  for (const [name, r] of Object.entries(ratios)) {
+    expect(r, `${name} contrast ${r}`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test('Detection code identifiers never break mid-token', async ({ page }) => {
   await gotoApp(page, '#vault');
   const chips = page.locator('.lk-codechip');

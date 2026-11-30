@@ -689,6 +689,11 @@ a[href], button, summary { cursor: pointer; touch-action: manipulation; }
    narrow for the 648px live table beside the wallet panel. */
 .lk-shell .lk-app__duo { grid-template-columns: minmax(0, 1fr); }
 .lk-shell .lk-flowpanel { margin-top: 0; }
+/* Panels and cards are light paper inside the dark shell: reset the text
+   colour the shell sets (paper-on-dark) back to ink — without this every
+   unstyled heading, fact value and table cell renders paper-on-paper
+   and vanishes. Caught by the live screenshots, 30 Nov 2026. */
+.lk-shell .lk-panel, .lk-shell .lk-card { color: var(--lk-ink); }
 /* Sections inside a panel scroll clear of the top strip, not a fixed nav. */
 .lk-shell .lk-tabpanel section[id], .lk-shell .lk-tabpanel [id] { scroll-margin-top: 16px; }
 /* The live requests table scrolls inside its own box, so the Vault view
