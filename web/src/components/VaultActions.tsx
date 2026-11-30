@@ -171,8 +171,14 @@ export function VaultActions({
         secretId: sid,
         requester: address,
         reasonHash: reasonHash.trim(),
-        // The request must outlive the delay, so expiry is now + delay + 100 blocks.
-        expiryBlock: chainBlock + delayBlocks + 100,
+        // The request must outlive the delay AND the whole multi-wallet
+        // ceremony (2 approvals + 2 re-seals + release, with wallet
+        // switches). At ~1.4 s/block the old +100-block margin (~2.5 min)
+        // expired mid-ceremony twice live (#13/#14): approvals alone took
+        // ~84 blocks through the browser, leaving 26 for both re-seals.
+        // +600 blocks (~14 min) still sits far under the vault's
+        // MAX_EXPIRY_BLOCKS (17280) and fits a human ceremony.
+        expiryBlock: chainBlock + delayBlocks + 600,
       });
       setNote(`Request opened on chain: tx ${txHash} · block ${blockNumber}. Members can now approve it (QoreX panel below) — or veto it once it enters delay.`);
       onAction?.(txHash);
@@ -312,7 +318,7 @@ export function VaultActions({
         </button>
       </div>
       <FactRows label="Request expiry" rows={[
-        { label: 'Expiry', value: 'Live block + delay + 100 blocks — the request must outlive the delay, or the vault refuses it.' },
+        { label: 'Expiry', value: 'Live block + delay + 600 blocks (~14 min) — the request must outlive the delay and the whole approval + re-seal ceremony, or the vault refuses it.' },
       ]} />
 
       {/* Release */}
