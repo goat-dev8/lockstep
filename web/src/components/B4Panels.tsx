@@ -761,6 +761,9 @@ export function B4Panels({
           { label: 'Funding', value: 'The account must be funded first — registration answers “account does not exist” until then.' },
           { label: 'Status', value: 'Proven live 29 Nov 2026 on Diana (fresh browser identity, throwaway B4 vault).' },
         ]} />
+        <p className="lk-small" style={{ marginTop: 10 }}>
+          Get test QOR: <a href="https://dashboard.qorechain.io/faucet" target="_blank" rel="noreferrer">dashboard faucet ↗</a> (100 QOR per claim, sign-in required).
+        </p>
         <label className="lk-small" style={{ display: 'block', marginTop: 12 }}>
           Vault:{' '}
           <input

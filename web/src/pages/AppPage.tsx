@@ -528,12 +528,12 @@ export default function AppPage() {
               {activeTab === 'overview' && (address ? (
                 <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={() => goToTab('vault')}><span>Open the vault</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               ) : (
-                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Connect QoreX</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Open the wallet panel</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               ))}
               {activeTab === 'vault' && (address ? (
                 <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={() => goToTab('act')}><span>Do something real</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               ) : (
-                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Connect QoreX</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+                <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToWalletConnect}><span>Open the wallet panel</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               ))}
               {activeTab === 'act' && (
                 <button type="button" className="lk-btn lk-btn--primary lk-viewhead__cta" onClick={goToCreateSecret}><span>Create a secret</span><svg className="lk-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg></button>

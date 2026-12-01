@@ -287,6 +287,7 @@ export function VaultDoor({ chain }: { chain: { block: number | null; source: 'l
               {openLocks.filter(Boolean).length >= QUORUM.needed
                 ? `Quorum ${QUORUM.needed} of ${QUORUM.members} — delay starts. Any member can veto.`
                 : `${openLocks.filter(Boolean).length} of ${QUORUM.members} approved — ${QUORUM.needed} needed, vault stays shut.`}
+              {' '}<Tag kind="ILLUSTRATION" title="Staged walkthrough — the dial follows your scroll, not chain state; live approvals are on /app" />
             </p>
           </figure>
         </div>

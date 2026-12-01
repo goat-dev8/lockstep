@@ -27,9 +27,9 @@ const STORY_STEPS: [string, string][] = [
 function DevicePreview({ step }: { step: number }) {
   /* Staged walkthrough, simulated on this page — the numbers are always
      "N of 3 members" (see QUORUM in lib/live), and the delay is the live
-     10 blocks. Live vault events DO exist on the deployed vault
-     (nextRequestId is 10: requests 0–9, including a veto and a release —
-     read live on /app); this preview stays staged anyway. */
+     10 blocks. Live vault requests DO exist on the deployed vault
+     (including vetoes and releases — read live on /app); this preview
+     stays staged anyway. */
   const states = [
     { title: 'secret-01 · sandbox credential', rows: [['State', 'Locked'], ['Approvals', '0 of 3'], ['Delay', '—'], ['Veto', 'none']] },
     { title: 'secret-01 · request req-01 open', rows: [['State', 'Request open'], ['Approvals', '0 of 3'], ['Delay', '—'], ['Veto', 'none']] },
@@ -49,7 +49,7 @@ function DevicePreview({ step }: { step: number }) {
         ))}
         <div className="lk-device__bar"><i style={{ transform: `scaleX(${[0, 0.08, 0.66, 1][step]})` }} /></div>
         <p className="lk-small lk-muted" style={{ marginTop: 16, color: '#7E8D99' }}>
-          Step {step + 1} of 4 — the 30-second demo beat. Staged walkthrough, simulated on this page. Live requests 0–9 already exist on the deployed vault (including a veto and a release) — the live table on /app reads them; this preview stays staged.
+          Step {step + 1} of 4 — the 30-second demo beat. Staged walkthrough, simulated on this page. Live requests already exist on the deployed vault (including vetoes and releases) — the live table on /app reads them; this preview stays staged.
         </p>
       </div>
     </div>

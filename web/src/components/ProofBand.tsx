@@ -65,7 +65,7 @@ export function ProofBand({ vault, events, eventsStatus, eventsFetchedAt }: Proo
         </div>
         <p className="lk-proofband__lead">
           {counts
-            ? `${counts.requests} requests, ${events.length} events since deploy block ${VAULT.deployBlock.toLocaleString('en-US')}.`
+            ? `${counts.requests} requests, ${live ? events.length : '—'} events since deploy block ${VAULT.deployBlock.toLocaleString('en-US')}.`
             : 'Reading the vault from Diana…'}
         </p>
         <div className="lk-proofband__nums">
