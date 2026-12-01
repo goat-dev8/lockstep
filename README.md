@@ -422,30 +422,37 @@ Total spend 120,000 uqor (0.12 QOR); no deployer top-up needed.
 
 ## Screenshots
 
-Captured 30 Nov 2026 ~03:37 EET from the **live site**
-(`https://lockstep-app.vercel.app`) — no wallet connected, nothing signed,
+Captured 1 Dec 2026 ~23:10 EET from the **live site**
+(`https://lockstep-app.vercel.app`, bundle `index-D1dHA5pi.js` — the round-5 +
+walkthrough-fix build) — no wallet connected, nothing signed,
 nothing sent. Each tile is one real 1440×900 viewport, tightly cropped, no
 full-page shots. The Diana block height reads LIVE from evm-testnet on every
-shot (11,001,415 on the landing hero, 11,001,425–11,001,488 across the `/app`
+shot (11,108,537 on the landing hero, 11,108,647–11,108,727 across the `/app`
 tiles, advancing between shots), and the vault counts are live chain state
-at capture: 15 requests — 5 pending, 4 in delay, 2 released, 4 vetoed —
-quorum 2 of 3, delay 10 blocks. Live counts are now 16 requests — 5 pending,
-4 in delay, 3 released, 4 vetoed (request 15 released after capture). The landing's vault facts are a recorded snapshot from
+at capture: 16 requests — 5 pending, 4 in delay, 3 released, 4 vetoed —
+quorum 2 of 3, delay 10 blocks. The landing's vault facts are a recorded snapshot from
 29 Nov 2026 (labelled on the page); only the block height updates live there.
 The `/app` tiles show the redesigned dashboard (sidebar shell, live vault
-summary) as it is live now. Re-capture: adapt `web/shot-live.mjs` to
-viewport 1440×900 with `fullPage: false` (Chrome-for-Testing over CDP :9226,
+summary) as it is live now. Honest note on the Proof tile: the audit-trail
+event list reads via `eth_getLogs` and timed out on every capture attempt
+this visit (RPC 503 once, request timeout twice), so no live event rows are
+visible in that tile — what it does show live is the multisig registry
+(vault address, deploy tx + block, 9,179 bytes byte-identical to source).
+Re-capture: adapt `web/shot-live.mjs` to
+viewport 1440×900 with `fullPage: false` (Chrome-for-Testing over CDP :9222,
 with live gates that fail the run if a read falls back to the snapshot).
+Previous tiles (30 Nov 2026, pre-round-5 bundle) are kept in
+`docs/screenshots/backup-2026-12-01/`, never deleted.
 
 | | |
 |---|---|
-| ![Landing hero](docs/screenshots/tile-hero.webp)<br>**Vault live: 2-of-3 quorum dial, Diana block 11,001,415 read live — no one person can open it.** | ![Dashboard overview](docs/screenshots/tile-overview.webp)<br>**Overview: 15 requests on chain, 2 released, 4 vetoed, live block in the header.** |
-| ![Vault status](docs/screenshots/tile-vault.webp)<br>**Vault: live state, quorum 2 of 3, delay 10 blocks — no wallet connected, member panels disconnected.** | ![Actions](docs/screenshots/tile-actions.webp)<br>**Actions: create · request · release — every action a real transaction from your wallet.** |
-| ![Proof](docs/screenshots/tile-proof.webp)<br>**Proof: live vault events, newest first — req-14 approvals and delay start link to their transactions.** | |
+| ![Landing hero](docs/screenshots/tile-hero.webp)<br>**Vault live: 2-of-3 quorum dial, Diana block 11,108,537 read live — no one person can open it.** | ![Dashboard overview](docs/screenshots/tile-overview.webp)<br>**Overview: 16 requests on chain, 3 released, 4 vetoed, 4 in delay — live block 11,108,647 in the header.** |
+| ![Vault status](docs/screenshots/tile-vault.webp)<br>**Vault: live state, 16 requests, quorum 2 of 3, delay 10 blocks — no wallet connected, QoreX + MetaMask detected.** | ![Actions](docs/screenshots/tile-actions.webp)<br>**Actions: create · request · release — every action a real transaction from your wallet.** |
+| ![Proof](docs/screenshots/tile-proof.webp)<br>**Proof: live registry — vault 0x51aa…2ee4, deploy tx + block 10,952,769, 9,179 bytes byte-identical to source.** | |
 
 No wallet was connected for these captures, so member-specific panels show
-their disconnected state (the Vault tile shows the "Connect QoreX" panel;
-QoreX was detected in the browser but never connected).
+their disconnected state (the Vault tile shows the "Connect wallet" panel;
+QoreX and MetaMask were detected in the browser but never connected).
 
 ## Run it
 
