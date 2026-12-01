@@ -374,6 +374,7 @@ Total spend 120,000 uqor (0.12 QOR); no deployer top-up needed.
 | Native PQ multisig (Option B) | **NOT BUILT — TODO, stated as a limit.** See "Limits" below. No tx, no contract, no claim |
 | Harsh QA, 29 Nov 2026 (VM) | **14/14 FIXED, LIVE** — all 14 Lockstep defects fixed in the round and live on Vercel (fix commits `646c7f3`, `a16735b`, `9d77f1e`, plus the control-surface/audit-trail work in `d7092a6` / `0df0469`). Suites re-run 29 Nov 2026: forge 37/37, web 65/65 (report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29.md`, outside this repo) |
 | QCAI Stage 2 | **82/100 MEDIUM — DONE** — [report](https://dashboard.qorechain.io/audits/QCAIA-1795980237706-F89F8DFB) (profile short ID #8DFB); 0 real findings; authentic dashboard PDF in `docs/audit/stage-2-2026-11-29.pdf`, verdicts in `docs/AUDIT.md` |
+| Outside team run (1 planned) | **NONE YET — 0/1** — no outside team has run the setup yet; all members so far are team test accounts. The plan's Phase 6 wants one outside team running setup with their own three members. |
 
 ## Threat model
 
