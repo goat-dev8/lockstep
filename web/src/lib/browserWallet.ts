@@ -48,6 +48,15 @@ export const PATTERN_C_GATE = 'LIVE' as const;
    non-browser callers. */
 export const DIANA_REST_URL = '/qore-rest';
 export const DIANA_COSMOS_RPC_URL = '/qore-rpc';
+/* The Tendermint transport (StargateClient.connect) needs an ABSOLUTE URL:
+   CosmJS rejects the same-origin '/qore-rpc' proxy path with "Base URL is
+   missing a protocol. Expected 'ws://' or 'wss://'." — so in-page key
+   registration and window-opening were dead on the live site until this
+   direct URL (the same one the Node probes use). The direct host accepts
+   browser WebSocket connections — verified live 1 Dec 2026 (wss://
+   rpc-testnet.qore.host/websocket answers status, network qorechain-diana).
+   The REST reads above stay on the same-origin proxy (CORS). */
+export const DIANA_COSMOS_RPC_DIRECT = 'https://rpc-testnet.qore.host';
 export const DIANA_CHAIN_ID_STR = 'qorechain-diana';
 const REGISTER_FEE = { amount: [{ denom: 'uqor', amount: '40000' }], gas: '400000' };
 const WINDOW_BLOCKS = 7200;
@@ -117,11 +126,13 @@ const VAULT_IFACE = new Interface([
  * broadcaster can be anyone — it only pays the gas. The same holds for
  * createSecret / request / release, which need no PQ signature at all.
  *
- * Gas, measured live 29 Nov 2026 (receipts on the deployed vault):
- * approve / veto / reseal / request / release each used 750,000 gas,
- * createSecret 1,500,000 gas, at ~112.5 gwei — about 0.084 QOR per
- * approve. The limit sent here (1,500,000) matches the CLI relayer; the
- * chain charges only what the call uses.
+ * Gas, read live 29 Nov–1 Dec 2026 (receipts on the deployed vault):
+ * approve / veto / reseal / request / release receipts show 750,000 gas
+ * used against a 1,500,000 limit, createSecret 1,500,000 against
+ * 3,000,000 — every receipt is exactly 50% of its limit, so the chain
+ * bills a 50% floor of the limit. 750,000 is that floor, not a measured
+ * execution cost. At ~112.5 gwei the floor is about 0.084 QOR per
+ * approve. The limit sent here (1,500,000) matches the CLI relayer.
  */
 export const VAULT_TX_GAS_LIMIT = 1_500_000;
 export const VAULT_TX_GAS_USED_APPROVE = 750_000;
@@ -233,7 +244,7 @@ async function cosmosBroadcast(identity: BrowserIdentity, messages: unknown[]): 
     network: 'testnet',
     endpoints: { rest: DIANA_REST_URL, rpc: DIANA_COSMOS_RPC_URL, evmRpc: RPC_URL },
   });
-  const transport = await StargateClient.connect(DIANA_COSMOS_RPC_URL);
+  const transport = await StargateClient.connect(DIANA_COSMOS_RPC_DIRECT);
   try {
     const account = await deriveUnifiedAccount(identity.mnemonic);
     const signer = new EthNativeSigner(account, { rest: DIANA_REST_URL });

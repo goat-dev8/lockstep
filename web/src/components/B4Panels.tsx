@@ -467,10 +467,14 @@ export function B4Panels({
       const { pqcStatus } = await registerBrowserIdentity(identity);
       setCNote(`Registration broadcast. On-chain key status now: ${JSON.stringify(pqcStatus)}`);
     } catch (e) {
+      // The funding hint applies ONLY to the missing-account error. Any
+      // other failure (config, network, chain) must show its own message —
+      // appending "fund it first" to those hid a real bug for days.
+      const msg = e instanceof Error ? e.message : 'Registration failed.';
       setCError(
-        e instanceof Error
-          ? `${e.message} — the account must be funded first (faucet or a transfer to ${identity.cosmos}); see the Pattern C runbook.`
-          : 'Registration failed.',
+        /account does not exist|account not found|does not exist/i.test(msg)
+          ? `${msg} — the account must be funded first (faucet or a transfer to ${identity.cosmos}); see the Pattern C runbook.`
+          : msg,
       );
     } finally {
       setCBusy(false);
@@ -750,7 +754,7 @@ export function B4Panels({
       <section className="lk-panel" id="b4-pattern-c" aria-label="Member without QoreX">
         <div className="lk-panel__head">
           <h2>Member without QoreX — this browser</h2>
-          <Tag kind="LIVE" title="Proven live 29 Nov 2026: the Pattern C end-to-end passed on Diana with a fresh browser identity (page registered the key with PoP, registered the KEM card and approved request 0 on the throwaway B4 vault 0xb861803a…, same source as the production vault)." />
+          <Tag kind="LIVE" title="Proven live 29 Nov 2026: the Pattern C end-to-end passed on Diana with a fresh browser identity (Node half registered the key with PoP; the page registered the KEM card and approved request 0 on the throwaway B4 vault 0xb861803a…, same source as the production vault). In-page key registration was fixed 1 Dec 2026 (absolute Cosmos RPC URL) and is re-tested from the page." />
         </div>
         <FactRows label="Member without QoreX" rows={[
           { label: 'How', value: 'This page generates the ML-DSA-87 + ML-KEM-1024 keys, registers them with proof of possession, and approves on chain.' },
