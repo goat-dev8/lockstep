@@ -321,7 +321,7 @@ export function B4Panels({
       const res = await requestSignArbitrary(address, data);
       if (res.status === 'signed') {
         const { encodeVaultCall } = await loadBrowserWallet();
-        setSignNote(`QoreX signed approval for request #${requestId}. Broadcast it below — your connected wallet sends the transaction and pays the gas (~750,000 gas).`);
+        setSignNote(`QoreX signed approval for request #${requestId}. Broadcast it below — your connected wallet sends the transaction and pays the gas (receipts show 750,000 gas used — the 50% floor of the 1,500,000 limit).`);
         setPendingBroadcast({
           label: `Approve request #${requestId}`,
           data: encodeVaultCall('approve', [requestId, mine.memberIndex, res.signatureHex]),
@@ -670,7 +670,7 @@ export function B4Panels({
             {!provider && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>Connect a wallet above to broadcast — the signature is real, but nothing can send it yet.</p>}
             {provider && !onDiana && <p className="lk-small lk-muted" style={{ marginTop: 8 }}>The connected wallet is not on Diana (9800) — switch networks above before broadcasting.</p>}
             <FactRows label="Broadcast gas" rows={[
-              { label: 'Gas', value: '~750,000 gas per approve / veto / re-seal — paid by the broadcasting wallet.' },
+              { label: 'Gas', value: 'Receipts show 750,000 gas used per approve / veto / re-seal (50% floor of the 1,500,000 limit) — paid by the broadcasting wallet.' },
               { label: 'Safety', value: 'The vault verifies your ML-DSA-87 signature — the broadcaster can never forge it, only send it.' },
             ]} />
             <p className="lk-small lk-mono" style={{ marginTop: 8, wordBreak: 'break-all' }}>CLI fallback (needs the repo and a funded relayer key): <code>{pendingBroadcast.cliCommand}</code></p>

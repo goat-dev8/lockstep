@@ -239,7 +239,7 @@ const FAQ: [string, string][] = [
   ['What if a member loses their key or refuses to approve?', 'A 2-of-3 vault still opens with the other two. If two members are gone, the secret stays sealed. Key rotation and member replacement are not built yet and are listed as a limitation.'],
   ['Is the demo secret real?', 'No. It is a sandbox credential created for this demo, labelled sandbox on the first screen. No real production credential is ever put on a public chain.'],
   ['Where do the sealed envelopes live?', 'In an object store the team controls. The envelopes are encrypted to members, so a leak exposes hashes and ciphertext only — but if the store goes down, nobody can fetch envelopes until it is back.'],
-  ['What does it cost?', 'A full approve() transaction costs 750,000 gas on chain (receipts 0x1c811776… and 0x7c0a92c9…, Nov 2026) — about 0.084 QOR at 112.5 gwei. The 2,000-gas figure is only the pqcVerify precompile check inside that transaction, 375× less than the whole thing. createSecret costs 1,500,000 gas.'],
+  ['What does it cost?', 'An approve() transaction’s receipts show 750,000 gas used against a 1,500,000 limit (receipts 0x1c811776… and 0x7c0a92c9…, Nov 2026) — about 0.084 QOR at 112.5 gwei. Every receipt is exactly 50% of its limit, so the chain bills a 50% floor of the limit and 750,000 is that floor, not a measured execution cost. The pqcVerify precompile check inside it costs 25,000 + 8 gas per input byte (docs) — about 83,000 gas for a full ML-DSA-87 check. createSecret receipts show 1,500,000 gas used against a 3,000,000 limit (same 50% floor).'],
 ];
 
 export default function Landing() {
@@ -344,7 +344,7 @@ export default function Landing() {
               { to: 4627, label: 'bytes in one ML-DSA-87 signature', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs and core source; to be confirmed live in probes' },
               { to: 2592, label: 'bytes in one ML-DSA-87 public key', kind: 'RECORDED' as const, title: 'Source-read from QoreChain docs and core source; to be confirmed live in probes' },
               { to: 16, label: 'maximum members in one set', kind: 'RECORDED' as const, title: 'Source-read from QoreChain core source (multisig.go); to be confirmed live in probes' },
-              { to: 750000, label: 'gas per approve() transaction, on chain', kind: 'LIVE' as const, title: 'Receipts 0x1c811776… / 0x7c0a92c9… record 750,000 gas used (limit 1,500,000); the 2,000-gas pqcVerify precompile check is inside it' },
+              { to: 750000, label: 'gas used per approve() tx — 50% floor of the 1,500,000 limit', kind: 'LIVE' as const, title: 'Receipts 0x1c811776… / 0x7c0a92c9… record 750,000 gas used (limit 1,500,000); the pqcVerify precompile check inside it is 25,000 + 8 gas/byte (docs)' },
             ].map((f) => (
               <div className="lk-ledger__row" key={f.label}>
                 <div className="lk-ledger__num lk-nums">{typeof f.to === 'number' ? <Count to={f.to} /> : '—'}</div>
@@ -437,7 +437,7 @@ export default function Landing() {
               <tr><td>Public key checked</td><td className="lk-mono">ML-DSA-87 · 2,592 bytes</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Seal</td><td className="lk-mono">ML-KEM-1024 envelopes, one per member</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Members</td><td className="lk-nums">n ≤ 16, threshold k set at creation</td><td><Tag kind="RECORDED" /></td></tr>
-              <tr><td>Verification cost</td><td className="lk-nums">750,000 gas per approve() tx on chain; the pqcVerify check inside it is 2,000 gas (flat, docs)</td><td><Tag kind="LIVE" title="Receipts 0x1c811776… / 0x7c0a92c9… record 750,000 gas used" /></td></tr>
+              <tr><td>Verification cost</td><td className="lk-nums">Receipts show 750,000 gas used per approve() tx against a 1,500,000 limit — the chain bills a 50% floor of the limit; the pqcVerify check inside it is 25,000 + 8 gas/byte (docs), about 83,000 gas for a full ML-DSA-87 check</td><td><Tag kind="LIVE" title="Receipts 0x1c811776… / 0x7c0a92c9… record 750,000 gas used (limit 1,500,000); every receipt is exactly 50% of its limit" /></td></tr>
               <tr><td>Delay</td><td>10 blocks on the live vault (getSecret delayBlocks = 10) — counted in blocks, never wall time</td><td><Tag kind="LIVE" title="getSecret delayBlocks = 10, read live from the vault" /></td></tr>
               <tr><td>Veto</td><td>Any one member, during the delay only; ends the request</td><td><Tag kind="RECORDED" /></td></tr>
               <tr><td>Audit</td><td>Every approval, veto, re-seal and release is an on-chain event</td><td><Tag kind="RECORDED" /></td></tr>
