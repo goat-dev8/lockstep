@@ -1,3 +1,24 @@
+[![Watch the demo (2:30, 1080p)](docs/cover.webp)](https://raw.githubusercontent.com/goat-dev8/lockstep/main/docs/demo.mp4)
+
+**Watch the demo (2:30, 1080p)** — click the cover to play the full real flow filmed live on the testnet site: seal a secret, k of n approve, wait the delay, release it — and the veto that stops it — the original 1080p file, no download needed.
+
+[Full quality — original 1080p mp4](https://raw.githubusercontent.com/goat-dev8/lockstep/main/docs/demo.mp4)
+
+<p align="center">
+  <a href="https://build.qorechain.io/p/lockstep"><img alt="Built on QoreChain" src="https://build.qorechain.io/badge/lockstep.svg"></a>
+  <a href="https://github.com/goat-dev8/lockstep/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/goat-dev8/lockstep/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0b6b4b"></a>
+  <a href="https://www.youtube.com/watch?v=4EJd0SZJbuA"><img alt="Demo film on YouTube" src="https://img.shields.io/badge/YouTube-demo%20film-red"></a>
+  <a href="#proof--tests-re-run-2-dec-2026"><img alt="Tests: 170 passing" src="https://img.shields.io/badge/tests-170%20passing-2FA46A"></a>
+</p>
+
+<p align="center">
+  <a href="https://build.qorechain.io/p/lockstep"><b>Project page</b></a> ·
+  <a href="https://lockstep-app.vercel.app/">Live app</a> ·
+  <a href="https://www.youtube.com/watch?v=4EJd0SZJbuA">Demo film</a> ·
+  <a href="https://github.com/goat-dev8/lockstep">Repo</a>
+</p>
+
 # Lockstep
 
 **Company secrets that open only when k of n people agree — sealed so even Q-Day can't read them.**
@@ -32,6 +53,27 @@ mainnet claim, no mainnet address, no mainnet transaction.
   `docs/audit/stage-2-2026-11-29.pdf`
 
 ![The Lockstep ritual](docs/ritual.svg)
+
+## Contents
+
+- [The pain, in one sentence](#the-pain-in-one-sentence)
+- [The ritual](#the-ritual)
+- [How the post-quantum crypto actually works](#how-the-post-quantum-crypto-actually-works)
+- [Architecture](#architecture)
+- [Proof — deployment](#proof--deployment)
+- [Proof — live requests on the vault](#proof--live-requests-on-the-vault)
+- [Proof — live transactions](#proof--live-transactions)
+- [Proof — tests (re-run 2 Dec 2026)](#proof--tests-re-run-2-dec-2026)
+- [Proof — QCAI Stage 1 audit](#proof--qcai-stage-1-audit)
+- [Proof — QCAI Stage 2 audit — 82/100 MEDIUM](#proof--qcai-stage-2-audit--82100-medium)
+- [Proof — QoreSeal measurements (RECORDED, offline)](#proof--qoreseal-measurements-recorded-offline)
+- [Proof — KEM keys registered on chain (LIVE, 30 Nov 2026)](#proof--kem-keys-registered-on-chain-live-30-nov-2026)
+- [Honesty table](#honesty-table)
+- [Threat model](#threat-model)
+- [Screenshots](#screenshots)
+- [Run it](#run-it)
+- [Deploy the contract](#deploy-the-contract)
+- [Licence](#licence)
 
 ## The pain, in one sentence
 
