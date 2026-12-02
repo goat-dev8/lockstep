@@ -28,7 +28,7 @@ Testnet only: `qorechain-diana`, EVM chain id **9800**. No mainnet anywhere in t
 mainnet claim, no mainnet address, no mainnet transaction.
 
 > **Last verified: 2 Dec 2026** — `node scripts/verify-readme.mjs`:
-> **88/88 checks passed** (Diana block 11129497 at run time). Every number below was
+> **88/88 checks passed** (Diana block 11147076 at run time). Every number below was
 > **RECORDED** (from a committed probe file) or **ILLUSTRATION** (a walkthrough, not a
 > measurement). Re-run the check any time with:
 >
@@ -153,7 +153,7 @@ bytecode nor the creation bytecode and was wrong; it is corrected here and in
 
 ## Proof — live requests on the vault
 
-Read live from the chain in this pass (block **11129497**). Counts move as new requests
+Read live from the chain in this pass (block **11147076**). Counts move as new requests
 appear; the baseline below is what `scripts/verify-readme.mjs` enforces as a floor
 (counts may only grow — a decrease would mean a chain rewrite).
 
